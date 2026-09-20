@@ -1,0 +1,227 @@
+[
+  {
+    "id": "guide-cnc-lathe-turret-ramesh",
+    "task": "CNC Lathe Turret Alignment & Zero-Point Dial Calibration",
+    "machine_or_area": "CNC Turning Center (Lathe DX-200, Bay 3)",
+    "machine_tag": "CNC-Turning-DX200",
+    "status": "verified",
+    "version": 1,
+    "author_id": "worker-ramesh-kumar",
+    "verified_by": "Senior Plant Superintendent",
+    "verified_at": "2026-09-16T12:00:00.000Z",
+    "tags": ["verified", "safety", "procedure:calibration", "hazard:mechanical", "hazard:pressure"],
+    "steps": [
+      "Power off main spindle drive and engage the emergency interlock before touching the turret face.",
+      "Clean the turret mounting disc using lint-free isopropylic wipes to remove trapped brass chips and dried coolant grit.",
+      "Mount the magnetic base 0.001mm dial test indicator (DTI) securely on the spindle nose chuck.",
+      "Sweep the stylus across the Station-1 tool block pocket along the X-axis sweep plane.",
+      "Check radial run-out; if run-out exceeds 0.015mm, loosen the four M10 turret face taper retaining bolts by a quarter turn.",
+      "Gently tap the turret alignment dowel using a brass drift hammer until total indicator reading (TIR) is within 0.005mm.",
+      "Torque the M10 bolts diagonally in two passes: first pass to 35 Nm, final pass to 70 Nm with a calibrated torque wrench.",
+      "Jog the Z-axis in manual pulse generator (MPG) mode at 0.01mm increments to confirm zero-point reference repeatability."
+    ],
+    "steps_multilingual": [
+      { "step_number": 1, "text_original": "बुर्ज फेस को छूने से पहले मुख्य स्पिंडल ड्राइव को बंद करें और आपातकालीन इंटरलॉक लगाएं।", "text_en": "Power off main spindle drive and engage the emergency interlock before touching the turret face." },
+      { "step_number": 2, "text_original": "फंसे हुए पीतल के चिप्स और सूखे शीतलक ग्रिट को हटाने के लिए लिंट-फ्री आइसोप्रोपिल वाइप्स का उपयोग करके बुर्ज माउंटिंग डिस्क को साफ करें।", "text_en": "Clean the turret mounting disc using lint-free isopropylic wipes to remove trapped brass chips and dried coolant grit." },
+      { "step_number": 3, "text_original": "चुंबकीय आधार वाले 0.001 मिमी डायल टेस्ट इंडिकेटर (DTI) को स्पिंडल नोज चक पर मजबूती से माउंट करें।", "text_en": "Mount the magnetic base 0.001mm dial test indicator (DTI) securely on the spindle nose chuck." },
+      { "step_number": 4, "text_original": "X-अक्ष स्वीप प्लेन के साथ स्टेशन-1 टूल ब्लॉक पॉकेट पर स्टाइलस को स्वीप करें।", "text_en": "Sweep the stylus across the Station-1 tool block pocket along the X-axis sweep plane." },
+      { "step_number": 5, "text_original": "रेडियल रन-आउट की जांच करें; यदि रन-आउट 0.015 मिमी से अधिक है, तो चार M10 बुर्ज फेस टेपर रिटेनिंग बोल्ट को एक चौथाई मोड़ ढीला करें।", "text_en": "Check radial run-out; if run-out exceeds 0.015mm, loosen the four M10 turret face taper retaining bolts by a quarter turn." },
+      { "step_number": 6, "text_original": "पीतल के ड्रिफ्ट हैमर का उपयोग करके बुर्ज संरेखण डॉवेल को धीरे से टैप करें जब तक कि कुल इंडिकेटर रीडिंग (TIR) 0.005 मिमी के भीतर न हो जाए।", "text_en": "Gently tap the turret alignment dowel using a brass drift hammer until total indicator reading (TIR) is within 0.005mm." },
+      { "step_number": 7, "text_original": "M10 बोल्ट को विकर्ण (diagonal) रूप से दो बार में कसें: पहले 35 Nm तक, फिर कैलिब्रेटेड टॉर्क रिंच के साथ 70 Nm तक।", "text_en": "Torque the M10 bolts diagonally in two passes: first pass to 35 Nm, final pass to 70 Nm with a calibrated torque wrench." },
+      { "step_number": 8, "text_original": "शून्य-बिंदु संदर्भ पुनरावृत्ति की पुष्टि के लिए 0.01 मिमी वेतन वृद्धि पर एमपीजी मोड में जेड-अक्ष को जॉग करें।", "text_en": "Jog the Z-axis in manual pulse generator (MPG) mode at 0.01mm increments to confirm zero-point reference repeatability." }
+    ],
+    "warnings": [
+      "CRITICAL: Never adjust the turret while hydraulic clamp pressure is active — this can shatter the curvic coupling teeth.",
+      "Do not use steel hammers on the turret housing or dowel pins, as this creates micro-burrs that destroy alignment precision.",
+      "Always verify chuck clamp pressure gauge shows zero before setting the dial indicator."
+    ],
+    "tools_required": [
+      "0.001mm magnetic base dial test indicator (DTI)",
+      "Brass drift hammer (500g)",
+      "Calibrated torque wrench (10-100 Nm range)",
+      "Set of metric hex keys (8mm, 10mm)",
+      "Lint-free wipes and isopropyl cleaning spray"
+    ],
+    "common_mistakes": [
+      "Tightening retaining bolts sequentially in a circle instead of a star/diagonal pattern, which pulls the turret out of square.",
+      "Ignoring fine coolant grime beneath the tool holder seating face before calibration.",
+      "Trusting the digital readout (DRO) zero without mechanically verifying physical contact with the dial test indicator."
+    ],
+    "worker_name": "Ramesh Kumar",
+    "worker_role": "Senior Tool & Die Machinist (22 yrs factory experience)",
+    "recorded_at": "2026-09-16T08:30:00.000Z",
+    "language": "English (Indian Shop Floor)",
+    "efficiency_note": "Applying Ramesh's dial-indicator zero alignment protocol reduces motor idle friction and cutting cycle time by ~8%.",
+    "efficiency_savings_pct": 8.0,
+    "original_transcript": "Listen carefully, especially the junior operators on Bay 3 DX-200. When you calibrate the lathe turret after a crash or tool jam, do NOT just tighten the bolts and restart. First kill the spindle and lock out hydraulic pressure. Wipe the curvic seating surface spotless. Put your magnetic dial indicator right on the spindle chuck and sweep across station one. If radial deflection is more than 15 microns, back off the four M10 taper bolts just a quarter turn — no more. Use only the brass drift hammer to nudge the alignment dowel until your needle settles within 5 microns TIR. And remember: torque diagonally in two steps, 35 Nm then 70 Nm. If you tighten in a circle, the turret twists under load and your parts will taper by 20 microns all shift."
+  },
+  {
+    "id": "guide-injection-molding-sunita",
+    "task": "Plastic Injection Molding Cooling Channel De-scaling & Hot Runner Purge",
+    "machine_or_area": "150T Injection Molding Machine (Battenfeld Line 2)",
+    "machine_tag": "IMM-150T-Battenfeld",
+    "status": "verified",
+    "version": 1,
+    "author_id": "worker-sunita-deshmukh",
+    "verified_by": "Senior Plant Superintendent",
+    "verified_at": "2026-09-17T14:30:00.000Z",
+    "tags": ["verified", "safety:ppe", "procedure:maintenance", "hazard:thermal", "hazard:chemical", "hazard:pressure"],
+    "steps": [
+      "Bring barrel zone temperatures to processing setpoints (Zone 1: 210°C, Zone 2: 230°C, Nozzle: 240°C) and let heat soak for 15 minutes.",
+      "Connect pneumatic chemical de-scaling recirculation pump hoses to mold cooling manifold inlet and outlet ports.",
+      "Circulate 10% citric acid descaling solution at 3.5 bar pressure for 20 minutes to dissolve mineral scale and iron deposits.",
+      "Reverse pump flow for 5 minutes to backflush loosened particulate, observing the return sight-glass until fluid runs clear.",
+      "Blow out all residual water using dry compressed air at 6 bar until the cooling channels are bone dry.",
+      "Feed 500 grams of commercial purging compound into the hopper throat with screw backpressure set to 15 bar.",
+      "Purge high-viscosity compound through nozzle until extrudate emerges free of carbon black flecks and degraded polymer resin.",
+      "Resume chilled water circulation at 18°C and verify manifold flow rate meets minimum 14 liters per minute specification."
+    ],
+    "steps_multilingual": [
+      { "step_number": 1, "text_original": "बॅरल झोनचे तापमान सेटपॉईंटवर आणा (झोन 1: 210°C, झोन 2: 230°C, नोझल: 240°C) आणि 15 मिनिटे गरम होऊ द्या.", "text_en": "Bring barrel zone temperatures to processing setpoints (Zone 1: 210°C, Zone 2: 230°C, Nozzle: 240°C) and let heat soak for 15 minutes." },
+      { "step_number": 2, "text_original": "मोल्ड कूलिंग मॅनिफोल्ड इनलेट आणि आउटलेट पोर्टला न्यूमॅटिक केमिकल डी-स्केलिंग पंपाच्या नळ्या जोडा.", "text_en": "Connect pneumatic chemical de-scaling recirculation pump hoses to mold cooling manifold inlet and outlet ports." },
+      { "step_number": 3, "text_original": "खनिज साठे आणि गंज विरघळवण्यासाठी 20 मिनिटांसाठी 3.5 बार दाबाने 10% सायट्रिक ॲसिड डीस्केलिंग सोल्युशन फिरवा (circulate करा).", "text_en": "Circulate 10% citric acid descaling solution at 3.5 bar pressure for 20 minutes to dissolve mineral scale and iron deposits." },
+      { "step_number": 4, "text_original": "द्रव पूर्णपणे स्वच्छ होईपर्यंत सैल झालेले कण बाहेर काढण्यासाठी 5 मिनिटे पंप प्रवाह उलट दिशेने फिरवा.", "text_en": "Reverse pump flow for 5 minutes to backflush loosened particulate, observing the return sight-glass until fluid runs clear." },
+      { "step_number": 5, "text_original": "कूलिंग चॅनेल पूर्णपणे कोरडे होईपर्यंत 6 बार दाबाने कोरड्या कॉम्प्रेस्ड हवेचा वापर करून सर्व उरलेले पाणी उडवून द्या.", "text_en": "Blow out all residual water using dry compressed air at 6 bar until the cooling channels are bone dry." },
+      { "step_number": 6, "text_original": "स्क्रू बॅकप्रेशर 15 बारवर ठेवून हॉपर थ्रोटमध्ये 500 ग्रॅम व्यावसायिक पर्जिंग कंपाऊंड टाका.", "text_en": "Feed 500 grams of commercial purging compound into the hopper throat with screw backpressure set to 15 bar." },
+      { "step_number": 7, "text_original": "कार्बन आणि खराब झालेले पॉलिमर पूर्णपणे बाहेर पडेपर्यंत नोझलमधून उच्च-स्निग्धता कंपाऊंड फ्लश करा.", "text_en": "Purge high-viscosity compound through nozzle until extrudate emerges free of carbon black flecks and degraded polymer resin." },
+      { "step_number": 8, "text_original": "18°C वर थंड पाण्याचा प्रवाह पुन्हा सुरू करा आणि मॅनिफोल्ड प्रवाह दर किमान 14 लिटर प्रति मिनिट असल्याची खात्री करा.", "text_en": "Resume chilled water circulation at 18°C and verify manifold flow rate meets minimum 14 liters per minute specification." }
+    ],
+    "warnings": [
+      "Wear heat-resistant Kevlar sleeves and full face shield — hot purge extrudate can splatter under high screw backpressure.",
+      "Never circulate descaling chemical into the mold while mold halves are clamped under high tonnage.",
+      "Do not use hydrochloric (muriatic) acid; it pits the beryllium-copper cooling inserts within minutes."
+    ],
+    "tools_required": [
+      "Portable pneumatic descaler pump cart with reversible valve",
+      "Food-grade citric acid descaling powder (10% concentration)",
+      "High-temperature purging compound (Dyna-Purge or Ultra-Purge)",
+      "Flow meter & infrared laser thermometer",
+      "Kevlar heat-resistant gloves, apron, and UV face shield"
+    ],
+    "common_mistakes": [
+      "Skipping the dry air blowout step, leaving acid droplets inside channels that flash into steam during the next hot cycle.",
+      "Purging at running screw RPM instead of recommended slow 25 RPM, causing melt fractures and screw scoring.",
+      "Not checking cooling manifold flow rate (LPM) after flushing, leading to differential mold shrinkage and warped parts."
+    ],
+    "worker_name": "Sunita Deshmukh",
+    "worker_role": "Master Molding Technician (16 yrs factory experience)",
+    "recorded_at": "2026-09-17T11:15:00.000Z",
+    "language": "Hinglish / English",
+    "efficiency_note": "Flushing cooling channels with 10% citric acid solution restores heat transfer efficiency, cutting cooling cycle time by ~12%.",
+    "efficiency_savings_pct": 12.0,
+    "original_transcript": "On Line 2 Battenfeld, if your cycle time is creeping up by 4 seconds or parts are showing sink marks, your mold cooling channels are clogged with hard water scale. Don't touch the injection pressure. First hook up the chemical pump to the manifold. Run 10% citric acid solution for 20 minutes at 3.5 bar. Never use muriatic acid, it eats our copper inserts! Then reverse the flow for 5 minutes. Most operators forget to blow out the lines with shop air — you must blow dry air at 6 bar until zero moisture comes out. Then heat soak nozzle at 240°C and purge with 500 grams purging compound at 15 bar backpressure. Always wear your Kevlar face shield because hot purge pops like grease."
+  },
+  {
+    "id": "guide-hydraulic-press-arjun",
+    "task": "100-Ton Hydraulic Forming Press Pressure Relief Valve Reset & Air Bleed",
+    "machine_or_area": "Hydraulic Stamping Press (100T H-Frame, Heavy Press Shop)",
+    "machine_tag": "Press-100T-HFrame",
+    "status": "verified",
+    "version": 1,
+    "author_id": "worker-arjun-patel",
+    "verified_by": "Senior Plant Superintendent",
+    "verified_at": "2026-09-18T11:00:00.000Z",
+    "tags": ["verified", "safety", "hazard:pressure", "hazard:mechanical", "procedure:calibration"],
+    "steps": [
+      "Lower the main ram completely onto wooden safety bolster blocks and lock the mechanical safety drop-ratchet.",
+      "Depressurize accumulator circuit by opening manual dump valve V-03; confirm system pressure gauge reads 0 bar.",
+      "Locate the pilot-operated main relief valve on the central Rexroth manifold block.",
+      "Loosen the locknut on the pressure adjusting spindle using a 19mm open-end wrench.",
+      "Back out the pressure adjusting screw anti-clockwise by 3 full turns to set relief to minimum baseline.",
+      "Start the hydraulic power unit (HPU) motor in jogging mode and inspect oil sight-glass for aeration bubbles.",
+      "Slowly turn adjusting screw clockwise while observing the calibrated master test gauge until system relief peaks at 180 bar.",
+      "Tighten the 19mm locknut firmly while holding the central hex spindle stationary with an Allen key to prevent setting drift.",
+      "Crack open the high-point air bleed nipple on the top ram cylinder by half a turn until continuous bubble-free ISO VG 68 oil flows, then retorque."
+    ],
+    "steps_multilingual": [
+      { "step_number": 1, "text_original": "Main ram ko lakdi ke safety bolster blocks par completely lower karein aur mechanical safety ratchet lock karein.", "text_en": "Lower the main ram completely onto wooden safety bolster blocks and lock the mechanical safety drop-ratchet." },
+      { "step_number": 2, "text_original": "Manual dump valve V-03 kholkar accumulator circuit ko depressurize karein; confirm karein dial gauge 0 bar par hai.", "text_en": "Depressurize accumulator circuit by opening manual dump valve V-03; confirm system pressure gauge reads 0 bar." },
+      { "step_number": 3, "text_original": "Central Rexroth manifold block par pilot-operated main relief valve locate karein.", "text_en": "Locate the pilot-operated main relief valve on the central Rexroth manifold block." },
+      { "step_number": 4, "text_original": "19mm open-end wrench ka use karke pressure adjusting spindle ke locknut ko dheela karein.", "text_en": "Loosen the locknut on the pressure adjusting spindle using a 19mm open-end wrench." },
+      { "step_number": 5, "text_original": "Relief ko minimum baseline par set karne ke liye pressure adjusting screw ko anti-clockwise 3 poore chakkar ghumayein.", "text_en": "Back out the pressure adjusting screw anti-clockwise by 3 full turns to set relief to minimum baseline." },
+      { "step_number": 6, "text_original": "Jogging mode mein hydraulic power unit (HPU) motor start karein aur oil sight-glass mein hawa ke bulbule check karein.", "text_en": "Start the hydraulic power unit (HPU) motor in jogging mode and inspect oil sight-glass for aeration bubbles." },
+      { "step_number": 7, "text_original": "Calibrated master test gauge dekhte hue adjusting screw ko clockwise ghumayein jab tak relief valve pressure 180 bar na ho jaye.", "text_en": "Slowly turn adjusting screw clockwise while observing the calibrated master test gauge until system relief peaks at 180 bar." },
+      { "step_number": 8, "text_original": "Central hex spindle ko Allen key se pakadte hue 19mm locknut ko firmly tight karein taaki setting drift na ho.", "text_en": "Tighten the 19mm locknut firmly while holding the central hex spindle stationary with an Allen key to prevent setting drift." },
+      { "step_number": 9, "text_original": "Top ram cylinder par high-point air bleed nipple ko aadha turn kholkar bubble-free oil nikalein, phir retorque karein.", "text_en": "Crack open the high-point air bleed nipple on the top ram cylinder by half a turn until continuous bubble-free ISO VG 68 oil flows, then retorque." }
+    ],
+    "warnings": [
+      "DANGER: High-pressure fluid injection hazard. Never use bare hands or gloves to check for micro-leaks; use cardboard.",
+      "Never start the HPU pump without wooden safety blocking in place under the upper slide.",
+      "Do not exceed the factory placard limit of 190 bar maximum relief pressure under any circumstance."
+    ],
+    "tools_required": [
+      "0-250 bar calibrated glycerin-damped pressure test gauge",
+      "19mm open-end wrench and 6mm hex key",
+      "Hardwood or certified steel bolster support blocks",
+      "Clear vinyl bleed hose with waste oil container",
+      "Inspection cardboard paddle for leak testing"
+    ],
+    "common_mistakes": [
+      "Adjusting relief valve while the cylinder is deadheaded at top of stroke without bleeding trapped air.",
+      "Letting the central adjustment screw turn while tightening the locknut, which spikes pressure past safe limits.",
+      "Ignoring milky or foaming hydraulic oil in the reservoir, which indicates severe suction air leakage."
+    ],
+    "worker_name": "Arjun Patel",
+    "worker_role": "Plant Maintenance Lead (19 yrs factory experience)",
+    "recorded_at": "2026-09-18T09:45:00.000Z",
+    "language": "English / Hindi",
+    "efficiency_note": "Setting relief valve to exactly 180 bar eliminates hydraulic motor shudder and reduces continuous power draw by ~6%.",
+    "efficiency_savings_pct": 6.0,
+    "original_transcript": "Listen up team, whenever the 100-ton press ram shudders or fails to hold tonnage at bottom dead center, nine times out of ten it is either trapped air or the relief valve setting has drifted loose. Safety first: drop the ram onto bolster blocks and open dump valve V-03. Check the dial is at zero bar. On the Rexroth block, crack the locknut with 19mm spanner, turn spindle counter-clockwise 3 turns to unload. Fire the pump, then watch your calibrated master gauge while turning clockwise until it hits exactly 180 bar. Hold the hex key dead still while locking the nut so it doesn't drift up to 200 bar. Finally, bleed the top cylinder nipple into a bottle until pure oil comes with zero air bubbles."
+  },
+  {
+    "id": "guide-boiler-feedwater-priya",
+    "task": "Industrial Steam Boiler Feedwater TDS Blowdown & Chemical Deaeration Dosing",
+    "machine_or_area": "Steam Generation Utility (Thermax 2.5 TPH Boiler, Boiler Room)",
+    "machine_tag": "Boiler-Thermax-2.5TPH",
+    "status": "verified",
+    "version": 1,
+    "author_id": "worker-priya-sharma",
+    "verified_by": "Senior Plant Superintendent",
+    "verified_at": "2026-09-18T16:00:00.000Z",
+    "tags": ["verified", "safety", "hazard:thermal", "hazard:pressure", "hazard:chemical", "procedure:maintenance"],
+    "steps": [
+      "Check the electrical conductivity / Total Dissolved Solids (TDS) meter on the continuous sample cooler line.",
+      "If boiler water TDS exceeds 3,200 ppm (or conductivity > 4,800 µS/cm), prepare for manual bottom blowdown.",
+      "Inspect the blowdown discharge pipe trench to ensure no operators or maintenance personnel are nearby.",
+      "Open the quick-acting blowdown valve fully first, then slowly open the secondary throttling blowdown valve.",
+      "Hold blowdown open for exactly 8 to 10 seconds — watch the gauge glass level drop no more than 20mm.",
+      "Close the throttling valve tightly first, followed by the quick-acting valve, to protect valve seating surfaces from wire-drawing erosion.",
+      "Test feedwater hardness using EDTA titration kit; ensure total hardness is strictly 0.0 ppm CaCO3.",
+      "Adjust sodium sulfite oxygen scavenger dosing pump stroke to 45% to maintain 30-50 ppm sulfite reserve in boiler water."
+    ],
+    "steps_multilingual": [
+      { "step_number": 1, "text_original": "लगातार नमूना कूलर लाइन पर विद्युत चालकता / कुल घुलित ठोस (TDS) मीटर की जांच करें।", "text_en": "Check the electrical conductivity / Total Dissolved Solids (TDS) meter on the continuous sample cooler line." },
+      { "step_number": 2, "text_original": "यदि बॉयलर के पानी का TDS 3,200 ppm (या चालकता > 4,800 µS/cm) से अधिक हो जाए, तो मैनुअल बॉटम ब्लोडाउन की तैयारी करें।", "text_en": "If boiler water TDS exceeds 3,200 ppm (or conductivity > 4,800 µS/cm), prepare for manual bottom blowdown." },
+      { "step_number": 3, "text_original": "ब्लोडाउन डिस्चार्ज पाइप ट्रेंच का निरीक्षण करें ताकि यह सुनिश्चित हो सके कि आसपास कोई ऑपरेटर या कर्मचारी नहीं है।", "text_en": "Inspect the blowdown discharge pipe trench to ensure no operators or maintenance personnel are nearby." },
+      { "step_number": 4, "text_original": "पहले त्वरित-क्रियाशील ब्लोडाउन वाल्व को पूरी तरह से खोलें, फिर धीरे-धीरे द्वितीयक थ्रॉटलिंग ब्लोडाउन वाल्व को खोलें।", "text_en": "Open the quick-acting blowdown valve fully first, then slowly open the secondary throttling blowdown valve." },
+      { "step_number": 5, "text_original": "ब्लोडाउन को ठीक 8 से 10 सेकंड तक खुला रखें — देखें कि गेज ग्लास का स्तर 20 मिमी से अधिक न गिरे।", "text_en": "Hold blowdown open for exactly 8 to 10 seconds — watch the gauge glass level drop no more than 20mm." },
+      { "step_number": 6, "text_original": "वाल्व बैठने की सतहों को वायर-ड्राइंग कटाव से बचाने के लिए पहले थ्रॉटलिंग वाल्व को कसकर बंद करें, फिर त्वरित-क्रियाशील वाल्व को।", "text_en": "Close the throttling valve tightly first, followed by the quick-acting valve, to protect valve seating surfaces from wire-drawing erosion." },
+      { "step_number": 7, "text_original": "EDTA अनुमापन किट का उपयोग करके फीडवाटर कठोरता का परीक्षण करें; सुनिश्चित करें कि कुल कठोरता 0.0 ppm CaCO3 है।", "text_en": "Test feedwater hardness using EDTA titration kit; ensure total hardness is strictly 0.0 ppm CaCO3." },
+      { "step_number": 8, "text_original": "बॉयलर के पानी में 30-50 ppm सल्फाइट रिजर्व बनाए रखने के लिए सोडियम सल्फाइट ऑक्सीजन स्कैवेंजर डोजिंग पंप स्ट्रोक को 45% पर समायोजित करें।", "text_en": "Adjust sodium sulfite oxygen scavenger dosing pump stroke to 45% to maintain 30-50 ppm sulfite reserve in boiler water." }
+    ],
+    "warnings": [
+      "HOT STEAM BLOWDOWN HAZARD: Ensure all personnel are clear of boiler blowdown pit drain outside the building.",
+      "Never perform blowdown when the burner is firing at maximum peak load — reduce firing to low-flame or stand-by.",
+      "Do not keep the blowdown valve open longer than 15 seconds; rapid water loss can trigger low-water boiler lockout."
+    ],
+    "tools_required": [
+      "Handheld digital TDS / Conductivity meter with temperature compensation",
+      "Standard EDTA water hardness titration kit and Eriochrome Black T indicator",
+      "Blowdown valve operating lever key",
+      "Heat-resistant safety gloves and safety goggles"
+    ],
+    "common_mistakes": [
+      "Opening and closing the blowdown valves in the wrong sequence, which erodes the primary seal and causes permanent leaks.",
+      "Blowing down while firing at 100% capacity, disrupting natural internal water circulation inside the boiler drum.",
+      "Failing to verify oxygen scavenger sulfite reserve, leading to aggressive oxygen pitting on the boiler fire-tubes."
+    ],
+    "worker_name": "Priya Sharma",
+    "worker_role": "Industrial Energy & Safety Engineer (14 yrs factory experience)",
+    "recorded_at": "2026-09-18T14:20:00.000Z",
+    "language": "English",
+    "efficiency_note": "Rigorous TDS blowdown and chemical deaeration prevents 1mm boiler scale buildup, saving ~15% auxiliary fuel and electricity consumption.",
+    "efficiency_savings_pct": 15.0,
+    "original_transcript": "For all shift boiler operators: to keep boiler efficiency high and prevent tube scale buildup that ruins our coal and electricity bills, you must control TDS strictly. Sample every 4 hours. If TDS goes above 3,200 ppm, do bottom blowdown. But follow safety rule number one: drop burner to low flame first. Open the quick-acting valve wide open first, then gently open the throttling valve. Count 8 to 10 seconds only, watching the water sight glass drop by no more than 20 millimeters. Close the throttling valve first, then the quick valve — if you reverse this order, boiler steam pressure will chew through the valve seat in two weeks. Then check your oxygen scavenger dosing pump is at 45% stroke."
+  }
+]

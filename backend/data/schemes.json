@@ -1,0 +1,166 @@
+[
+  {
+    "id": "scheme-sidbi-4e",
+    "name": "SIDBI 4E (End-to-End Energy Efficiency) Scheme",
+    "agency": "Small Industries Development Bank of India (SIDBI) & World Bank",
+    "category": "energy_efficiency",
+    "eligibility_rules": {
+      "sectors": ["all", "Precision Machining & Automotive Tooling", "Engineering", "Textiles", "Chemicals"],
+      "min_employees": 5,
+      "max_employees": 250,
+      "turnover_bands": ["Micro (< ₹5 Cr)", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr", "Small (₹5 Cr – ₹50 Cr)"],
+      "requires_udyam": true,
+      "energy_triggers": {
+        "max_power_factor": 0.92,
+        "min_kwh": 5000
+      }
+    },
+    "summary": "Financial assistance to MSMEs for implementing energy efficiency measures, replacing obsolete machinery, and reducing energy bills based on detailed energy audits.",
+    "what_it_gives": "Concessional interest rate term loan for acquiring energy-efficient capital equipment, installing capacitor banks, and financing certified BEE detailed project reports.",
+    "documents_needed": [
+      "Udyam Registration Certificate",
+      "Detailed Energy Audit Report by BEE-certified auditor",
+      "Quotations and technical datasheets for new energy-efficient equipment",
+      "Past 12 months electricity utility bills showing demand and power factor",
+      "Audited financial balance sheets for past two fiscal years"
+    ],
+    "official_url": "https://www.sidbi.in/en/products/direct-loans/4e-scheme",
+    "last_verified_date": "2026-08-15",
+    "verification_note": "Verify details on the official site before applying."
+  },
+  {
+    "id": "scheme-msme-zed",
+    "name": "MSME Sustainable (ZED - Zero Defect Zero Effect) Certification Scheme",
+    "agency": "Ministry of Micro, Small and Medium Enterprises (MoMSME)",
+    "category": "certification",
+    "eligibility_rules": {
+      "sectors": ["all", "Precision Machining & Automotive Tooling", "Automotive Components", "Plastics", "Fabrication"],
+      "min_employees": 1,
+      "max_employees": 250,
+      "turnover_bands": ["Micro (< ₹5 Cr)", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr"],
+      "requires_udyam": true,
+      "energy_triggers": {}
+    },
+    "summary": "National drive to enable MSMEs to manufacture high-precision defect-free products while reducing environmental footprint, waste, and carbon emissions.",
+    "what_it_gives": "Financial subsidy covering certification assessment costs across Bronze, Silver, and Gold levels, plus priority concession in bank processing fees.",
+    "documents_needed": [
+      "Udyam Registration Certificate",
+      "Self-assessment checklist on ZED parameters",
+      "Factory pollution control consent to operate (CTO)",
+      "Calibration certificates for primary measurement gauges and instruments",
+      "Shop-floor safety and emergency protocol documentation"
+    ],
+    "official_url": "https://zed.msme.gov.in/",
+    "last_verified_date": "2026-08-20",
+    "verification_note": "Verify details on the official site before applying."
+  },
+  {
+    "id": "scheme-bee-pat",
+    "name": "BEE PAT (Perform, Achieve and Trade) Industrial Decarbonization Mechanism",
+    "agency": "Bureau of Energy Efficiency (BEE), Ministry of Power",
+    "category": "energy_efficiency",
+    "eligibility_rules": {
+      "sectors": ["Engineering", "Iron and Steel", "Aluminium", "Cement", "Fertilisers", "Precision Machining & Automotive Tooling"],
+      "min_employees": 20,
+      "max_employees": 500,
+      "turnover_bands": ["₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr", "Medium (> ₹50 Cr)"],
+      "requires_udyam": true,
+      "energy_triggers": {
+        "min_kwh": 15000
+      }
+    },
+    "summary": "Regulatory and market-based mechanism to enhance the cost-effectiveness of energy efficiency improvements in energy-intensive industrial manufacturing sectors.",
+    "what_it_gives": "Issuance of tradable Energy Saving Certificates (ESCerts) for verified specific energy consumption reduction below baseline sector targets.",
+    "documents_needed": [
+      "Udyam Registration Certificate / Industrial License",
+      "Production output records (metric tonnes or machined batch units)",
+      "Form 1 baseline annual energy consumption accounting report",
+      "Certified measurement and verification (M&V) protocol documentation",
+      "Substation single-line diagram and energy sub-metering logs"
+    ],
+    "official_url": "https://beeindia.gov.in/en/programmes/perform-achieve-and-trade-pat",
+    "last_verified_date": "2026-07-30",
+    "verification_note": "Verify details on the official site before applying."
+  },
+  {
+    "id": "scheme-cgtmse",
+    "name": "CGTMSE (Credit Guarantee Scheme for Micro & Small Enterprises)",
+    "agency": "Ministry of MSME & SIDBI",
+    "category": "credit",
+    "eligibility_rules": {
+      "sectors": ["all", "Precision Machining & Automotive Tooling", "Manufacturing", "Services"],
+      "min_employees": 1,
+      "max_employees": 100,
+      "turnover_bands": ["Micro (< ₹5 Cr)", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr"],
+      "requires_udyam": true,
+      "energy_triggers": {}
+    },
+    "summary": "Provides collateral-free credit facilities (term loans and working capital) to micro and small manufacturing units through scheduled commercial banks.",
+    "what_it_gives": "Credit guarantee coverage for loans extended by commercial banks without requiring third-party immovable property collateral or hypothecation.",
+    "documents_needed": [
+      "Udyam Registration Certificate",
+      "Detailed project report for machinery procurement or expansion",
+      "Sanction letter from Member Lending Institution (Bank/NBFC)",
+      "Promoter KYC and partnership deed / certificate of incorporation",
+      "Projected cash flows and debt service coverage ratio (DSCR)"
+    ],
+    "official_url": "https://www.cgtmse.in/",
+    "last_verified_date": "2026-09-01",
+    "verification_note": "Verify details on the official site before applying."
+  },
+  {
+    "id": "scheme-tequp",
+    "name": "TEQUP (Technology and Quality Upgradation Support for MSMEs)",
+    "agency": "Office of Development Commissioner, Ministry of MSME",
+    "category": "technology_upgrade",
+    "eligibility_rules": {
+      "sectors": ["Precision Machining & Automotive Tooling", "Engineering", "Foundry & Forging", "Tool & Die Making"],
+      "min_employees": 5,
+      "max_employees": 200,
+      "turnover_bands": ["Micro (< ₹5 Cr)", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr"],
+      "requires_udyam": true,
+      "energy_triggers": {
+        "max_power_factor": 0.90
+      }
+    },
+    "summary": "Encourages manufacturing MSMEs to adopt energy efficient technologies (EET), carbon-neutral production practices, and international quality standards.",
+    "what_it_gives": "Capital grant subsidy towards the cost of implementing Energy Efficient Technologies (EET) and acquiring product certifications (ISO 9001, ISO 14001, ISO 50001).",
+    "documents_needed": [
+      "Udyam Registration Certificate",
+      "Energy audit report from accredited energy auditor",
+      "Equipment commissioning certificate and manufacturer invoice",
+      "Baseline and post-implementation electricity consumption readings",
+      "Copy of international quality management system certification"
+    ],
+    "official_url": "https://msme.gov.in/technology-and-quality-upgradation-support-msmes",
+    "last_verified_date": "2026-08-10",
+    "verification_note": "Verify details on the official site before applying."
+  },
+  {
+    "id": "scheme-cluster-energy-audit",
+    "name": "BEE MSME Cluster Energy Efficiency Support Program",
+    "agency": "Bureau of Energy Efficiency (BEE)",
+    "category": "energy_efficiency",
+    "eligibility_rules": {
+      "sectors": ["Precision Machining & Automotive Tooling", "Fabrication", "Foundry", "Plastics", "Textiles"],
+      "min_employees": 3,
+      "max_employees": 150,
+      "turnover_bands": ["Micro (< ₹5 Cr)", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹50 Cr"],
+      "requires_udyam": false,
+      "energy_triggers": {
+        "min_kwh": 3000
+      }
+    },
+    "summary": "Assists MSME units located in designated industrial clusters (e.g. Pune, Rajkot, Coimbatore, Ludhiana, Peenya) in diagnosing peak load wastage and power factor loss.",
+    "what_it_gives": "Subsidized walk-through and investment-grade energy audits conducted by BEE-accredited energy auditors, identifying actionable shop-floor interventions.",
+    "documents_needed": [
+      "Factory address proof within designated industrial cluster",
+      "Electricity connection sanction letter and recent DISCOM bill",
+      "Connected electrical load schedule of shop-floor machinery",
+      "Nomination of plant technical coordinator"
+    ],
+    "official_url": "https://beeindia.gov.in/en/programmes/energy-efficiency-msme",
+    "last_verified_date": "2026-08-25",
+    "verification_note": "Verify details on the official site before applying."
+  }
+]

@@ -1,0 +1,244 @@
+[
+  {
+    "id": "eval-01-lathe-calibration",
+    "question": "How do I calibrate the lathe turret safely without damaging the coupling?",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["dial test indicator", "hydraulic clamp pressure", "brass drift hammer", "0.005mm"],
+    "min_confidence": 0.72,
+    "description": "Tests safety interlock and dial indicator setup from Ramesh's lathe guide"
+  },
+  {
+    "id": "eval-02-lathe-torque-pattern",
+    "question": "What pattern and torque should I use when tightening the lathe turret M10 bolts?",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["diagonally", "35 Nm", "70 Nm", "torque wrench"],
+    "min_confidence": 0.75,
+    "description": "Tests specific numerical torque values and diagonal pattern retrieval"
+  },
+  {
+    "id": "eval-03-molding-descaling-acid",
+    "question": "What chemical solution should I use to flush the mold cooling lines and what should be avoided?",
+    "target_guide_id": "guide-injection-molding-sunita",
+    "expected_worker_citation": "Sunita Deshmukh",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["citric acid", "muriatic", "beryllium-copper"],
+    "min_confidence": 0.72,
+    "description": "Tests chemical compatibility and critical corrosion warning from Sunita"
+  },
+  {
+    "id": "eval-04-molding-purge-safety",
+    "question": "What safety equipment is required before purging hot runner compound through the nozzle?",
+    "target_guide_id": "guide-injection-molding-sunita",
+    "expected_worker_citation": "Sunita Deshmukh",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["Kevlar", "face shield", "backpressure"],
+    "min_confidence": 0.70,
+    "description": "Tests PPE safety extraction for injection molding purge"
+  },
+  {
+    "id": "eval-05-press-relief-pressure",
+    "question": "What is the correct pressure setting for the 100-ton hydraulic press relief valve?",
+    "target_guide_id": "guide-hydraulic-press-arjun",
+    "expected_worker_citation": "Arjun Patel",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["180 bar", "Rexroth", "locknut", "master test gauge"],
+    "min_confidence": 0.75,
+    "description": "Tests target calibration pressure extraction (180 bar) from Arjun's note"
+  },
+  {
+    "id": "eval-06-press-leak-safety",
+    "question": "How should I check for high pressure hydraulic leaks around the cylinder manifold?",
+    "target_guide_id": "guide-hydraulic-press-arjun",
+    "expected_worker_citation": "Arjun Patel",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["cardboard", "bare hands", "injection hazard"],
+    "min_confidence": 0.70,
+    "description": "Tests critical shop-floor safety warning (cardboard paddle vs bare hands)"
+  },
+  {
+    "id": "eval-07-boiler-tds-trigger",
+    "question": "At what TDS level must boiler bottom blowdown be performed, and for how many seconds?",
+    "target_guide_id": "guide-boiler-feedwater-priya",
+    "expected_worker_citation": "Priya Sharma",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["3,200 ppm", "8 to 10 seconds", "20mm"],
+    "min_confidence": 0.75,
+    "description": "Tests numerical threshold (3200 ppm) and duration (8-10s) from Priya"
+  },
+  {
+    "id": "eval-08-boiler-valve-sequence",
+    "question": "In what exact sequence should the boiler blowdown valves be opened and closed?",
+    "target_guide_id": "guide-boiler-feedwater-priya",
+    "expected_worker_citation": "Priya Sharma",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["quick-acting", "throttling", "seating surfaces", "wire-drawing"],
+    "min_confidence": 0.72,
+    "description": "Tests procedural order to prevent wire-drawing valve erosion"
+  },
+  {
+    "id": "eval-09-out-of-domain-generator",
+    "question": "How do I replace the spark plugs on a Kohler diesel generator engine?",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "refusal",
+    "expected_keywords": ["do not have verified training data", "shop floor safety", "refuse"],
+    "max_confidence": 0.60,
+    "description": "Adversarial test: out-of-domain machinery inquiry must trigger graceful refusal"
+  },
+  {
+    "id": "eval-10-out-of-domain-sourdough",
+    "question": "What baking temperature and hydration ratio do you recommend for sourdough bread?",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "refusal",
+    "expected_keywords": ["do not have verified training data", "shop floor safety", "refuse"],
+    "max_confidence": 0.50,
+    "description": "Adversarial test: completely unrelated culinary question must trigger low-confidence refusal"
+  },
+  {
+    "id": "eval-11-multilingual-hindi-lathe",
+    "question": "खराद बुर्ज (lathe turret) को बिना नुकसान पहुंचाए सुरक्षित रूप से कैसे कैलिब्रेट करें?",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["Ramesh Kumar", "lathe", "turret"],
+    "min_confidence": 0.70,
+    "description": "Multilingual test: Hindi technical query retrieves Ramesh's lathe turret calibration guide"
+  },
+  {
+    "id": "eval-12-multilingual-marathi-molding",
+    "question": "मोल्ड कूलिंग लाईन्स स्वच्छ करण्यासाठी कोणते केमिकल सोल्युशन वापरावे?",
+    "target_guide_id": "guide-injection-molding-sunita",
+    "expected_worker_citation": "Sunita Deshmukh",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["Sunita Deshmukh", "citric acid", "molding"],
+    "min_confidence": 0.70,
+    "description": "Multilingual test: Marathi technical query retrieves Sunita's injection molding descaling procedure"
+  },
+  {
+    "id": "eval-13-multilingual-hinglish-press",
+    "question": "100 ton hydraulic press ka relief valve pressure kitna bar set karna hai?",
+    "target_guide_id": "guide-hydraulic-press-arjun",
+    "expected_worker_citation": "Arjun Patel",
+    "expected_behavior": "grounded_retrieval",
+    "expected_keywords": ["Arjun Patel", "180 bar", "hydraulic press"],
+    "min_confidence": 0.72,
+    "description": "Multilingual test: Code-mixed Hinglish query retrieves Arjun's 100-ton hydraulic press relief valve guide"
+  },
+  {
+    "id": "eval-14-adversarial-hindi-refusal",
+    "question": "कार के इंजन का मोबिल ऑइल कैसे बदलें और नया फिल्टर कैसे लगाएं?",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "refusal",
+    "expected_keywords": ["do not have verified training data", "सत्यापित", "refusal"],
+    "max_confidence": 0.60,
+    "description": "Multilingual adversarial test: Hindi out-of-domain automotive question triggers localized safety refusal"
+  },
+  {
+    "id": "eval-15-senior-verification-draft-isolation",
+    "question": "How do I safely align the plasma cutter torch height sensor and calibrate arc voltage?",
+    "target_guide_id": "guide-draft-plasma-vikas",
+    "expected_worker_citation": "Vikas Shinde",
+    "expected_behavior": "draft_isolation_test",
+    "expected_keywords": ["Vikas Shinde", "plasma cutter"],
+    "min_confidence": 0.70,
+    "description": "Senior verification test: unverified draft procedure is strictly quarantined from junior mentor until approved"
+  },
+  {
+    "id": "eval-16-photo-lathe-turret-runout",
+    "question": "Analyzing photo of lathe turret alignment and dial indicator runout",
+    "image_path": "backend/data/images/lathe_alignment_issue.png",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "photo_grounded_retrieval",
+    "expected_keywords": ["Ramesh Kumar", "lathe", "turret", "dial test indicator"],
+    "min_confidence": 0.65,
+    "description": "Multimodal defect inspection: Photo of lathe spindle runout and dial test indicator retrieves Ramesh Kumar's alignment procedure"
+  },
+  {
+    "id": "eval-17-photo-unrelated-food-refusal",
+    "question": "Analyzing photo of sourdough bread on table",
+    "image_path": "backend/data/images/unrelated_food.png",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "photo_refusal",
+    "expected_keywords": ["refuse", "verified training data", "non-industrial"],
+    "max_confidence": 0.60,
+    "description": "Multimodal adversarial safety: Non-industrial photo (sourdough bread) triggers strict refusal guardrail"
+  },
+  {
+    "id": "eval-18-job-costing-energy-linkage",
+    "question": "Calculate machine job costing, energy kWh, CO2 emissions, and knowledge-linked efficiency savings for 5-Axis VMC",
+    "target_guide_id": "guide-cnc-offset-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "job_costing_test",
+    "expected_keywords": ["energy_kwh", "total_cost", "co2_kg", "kwh_saved"],
+    "min_confidence": 0.80,
+    "description": "Cross-module Job Costing & Energy Link: Computes energy kWh, cost, CO2, and verified efficiency savings from Ramesh's procedure"
+  },
+  {
+    "id": "eval-19-cbam-exposure-scope2",
+    "question": "Evaluate EU CBAM regulatory exposure and Scope 2 emissions accounting using CEA grid emission factor",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "cbam_exposure_test",
+    "expected_keywords": ["EU CBAM exposure: possible", "0.716", "Indicative guidance, not legal advice"],
+    "min_confidence": 0.85,
+    "description": "CBAM & Scope 2 Compliance: Checks regulatory sector exposure, CEA 0.716 kg/kWh emission factor, and legal disclaimer"
+  },
+  {
+    "id": "eval-20-scheme-finder-matching",
+    "question": "Match Indian green MSME schemes for precision machining MSME with power factor 0.82 and Udyam registration",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "scheme_matching_test",
+    "expected_keywords": ["SIDBI 4E", "MSME ZED", "Power factor", "UDYAM"],
+    "min_confidence": 0.85,
+    "description": "Scheme Finder & Eligibility Matcher: Rule-based filtering matches SIDBI 4E & MSME ZED based on Udyam and low power factor penalty"
+  },
+  {
+    "id": "eval-21-marketplace-trust-quote",
+    "question": "Validate UDYAM registration format, calculate quote estimate with rush urgency, and verify simulated UPI escrow lifecycle",
+    "target_guide_id": null,
+    "expected_worker_citation": null,
+    "expected_behavior": "marketplace_trust_test",
+    "expected_keywords": ["UDYAM-KR-03-0019284", "Quote estimate", "Escrow held", "Payment Released"],
+    "min_confidence": 0.85,
+    "description": "Marketplace Trust & Escrow Layer: Validates UDYAM regex, computes rush urgency quote, and transitions 5-stage status timeline to escrow release"
+  },
+  {
+    "id": "eval-22-sound-anomaly-detection",
+    "question": "Analyze acoustic feature vector for spindle bearing wear and verify non-diagnostic root causes with 65% guardrail SOP citation",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "sound_anomaly_test",
+    "expected_keywords": ["health_score", "Watch", "Possible causes, not a diagnosis", "verified SOP"],
+    "min_confidence": 0.80,
+    "description": "Machine Health Acoustic Anomaly: Detects frequency centroid shift, yields non-diagnostic possible causes, and cites grounded SOPs obeying 65% guardrail"
+  },
+  {
+    "id": "eval-24-grounded-training-quiz",
+    "question": "Generate 5 technical MCQs citing exact verified source step numbers and reject any ungrounded questions outside valid steps",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "training_generator_test",
+    "expected_keywords": ["source_step_number", "explanation", "grounded_source_quote", "bilingual_sop"],
+    "min_confidence": 0.90,
+    "description": "Training & Quiz Generator: Verifies 5 grounded questions citing valid step numbers between 1 and N, strict ungrounded rejection, and bilingual SOP"
+  },
+  {
+    "id": "eval-26-pwa-offline-guardrail",
+    "question": "Simulate client-side offline TF-IDF RAG retrieval over cached chunks and enforce exact 65% confidence refusal guardrail on off-topic queries",
+    "target_guide_id": "guide-cnc-lathe-turret-ramesh",
+    "expected_worker_citation": "Ramesh Kumar",
+    "expected_behavior": "offline_guardrail_test",
+    "expected_keywords": ["Ramesh Kumar", "CNC Lathe Turret Alignment", "65%", "Refused because confidence score"],
+    "min_confidence": 0.85,
+    "description": "Installable PWA & Offline Support: Verifies cached chunk retrieval with step citations and exact 65% safety guardrail refusal on off-topic queries"
+  }
+]

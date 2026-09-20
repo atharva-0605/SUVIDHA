@@ -1,0 +1,30 @@
+{
+  "name": "suvidha",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SUVIDHA — AI-Driven Sustainability & Resilience Platform for MSMEs",
+  "scripts": {
+    "dev:backend": "tsx watch backend/server.ts",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "tsc -p backend/tsconfig.json",
+    "test:eval": "tsx backend/scripts/runEval.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.13.1",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}
