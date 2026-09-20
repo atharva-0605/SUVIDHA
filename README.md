@@ -146,12 +146,8 @@ Every captured voice note is converted into a normalized, type-safe schema befor
 ### 1. Clone & Configure Environment
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/suvidha.git
+https://github.com/atharva-0605/SUVIDHA.git
 cd suvidha
-
-# Copy the environment example file
-cp .env.example .env
-```
 
 Edit `.env` and provide your Gemini API key:
 ```env
