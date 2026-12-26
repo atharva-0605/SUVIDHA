@@ -9,7 +9,7 @@ import {
   SoundInspectionRecord,
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:3001/api');
 
 // In-memory auth tokens only — never persisted in localStorage/sessionStorage
 let accessToken: string | null = null;

@@ -124,16 +124,22 @@ export function clearAuthCookies(res: Response): void {
 export function getAllowedOrigins(): string[] {
   const configured = (process.env.CORS_ORIGIN || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return configured.length > 0
-    ? configured
-    : [
-        'http://localhost:5173',
-        'http://localhost:4173',
-        'http://127.0.0.1:5173',
-        'http://127.0.0.1:4173',
-      ];
+  const renderOrigin = process.env.RENDER_EXTERNAL_URL?.trim().replace(/\/+$/, '');
+  const combined = new Set<string>(configured);
+  if (renderOrigin) {
+    combined.add(renderOrigin);
+  }
+  if (combined.size > 0) {
+    return Array.from(combined);
+  }
+  return [
+    'http://localhost:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:4173',
+  ];
 }
 
 export function verifyCsrfDoubleSubmit(req: Request): boolean {
@@ -153,5 +159,10 @@ export function verifyCsrfDoubleSubmit(req: Request): boolean {
 export function isTrustedOrigin(req: Request): boolean {
   const origin = req.headers.origin;
   if (!origin) return true; // Non-browser API clients (curl/tests)
-  return getAllowedOrigins().includes(origin);
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+  const host = req.get('host');
+  if (host && normalizedOrigin === `${req.protocol}://${host}`) {
+    return true; // Exact same-origin request (e.g. Render HTTPS SPA -> /api)
+  }
+  return getAllowedOrigins().includes(normalizedOrigin);
 }

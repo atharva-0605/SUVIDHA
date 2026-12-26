@@ -12,6 +12,10 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import rateLimit from 'express-rate-limit';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 import { checkDatabaseHealth } from './lib/prisma.js';
 import { getConfiguredGeminiModel, getConfiguredGeminiModels, getConfiguredEmbeddingModel } from './services/gemini.js';
@@ -30,8 +34,25 @@ import evalRouter from './routes/eval.js';
 
 dotenv.config();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const isProd = process.env.NODE_ENV === 'production';
+
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
+
+// Trust single reverse proxy (Render TLS terminator) so req.ip / req.protocol / rate-limiters work accurately
+if (isProd) {
+  app.set('trust proxy', 1);
+}
+
+const aiQuotaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many AI requests. Please wait a few minutes and try again.' },
+});
 
 // Security headers
 app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -85,7 +106,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 app.use('/api/auth', authRouter);
 app.use('/api/factory', factoryRouter);
 app.use('/api/guides', guidesRouter);
-app.use('/api/ai', aiRouter);
+app.use('/api/ai', aiQuotaLimiter, aiRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/jobs', jobsRouter);
 app.use('/api/schemes', schemesRouter);
@@ -98,6 +119,28 @@ app.use('/api/eval', evalRouter);
 app.use('/api', (_req: Request, res: Response) => {
   return res.status(404).json({ error: 'API endpoint not found.' });
 });
+
+// Serve compiled React SPA in production from the single Express service
+const candidateDistPaths = [
+  path.resolve(__dirname, '../../frontend/dist'),
+  path.resolve(process.cwd(), 'frontend/dist'),
+];
+const frontendDistPath = candidateDistPaths.find((p) => fs.existsSync(path.join(p, 'index.html')));
+
+if (isProd && frontendDistPath) {
+  app.use(express.static(frontendDistPath, { index: false }));
+
+  app.get('*', (req: Request, res: Response) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) {
+      return res.status(404).json({ error: 'API endpoint not found.' });
+    }
+    if (path.extname(req.path)) {
+      return res.status(404).end();
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+}
 
 // Global Error Handler (never leak stack traces or secrets)
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -117,9 +160,12 @@ async function startServer() {
       console.warn(`⚠️ [SUVIDHA] PostgreSQL unavailable: ${db.error}`);
     }
 
-    app.listen(PORT, () => {
-      console.log(`🚀 [SUVIDHA Backend] Server running on http://localhost:${PORT}`);
-      console.log(`   • Health check:   http://localhost:${PORT}/api/health`);
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 [SUVIDHA Backend] Server running on http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
+      console.log(`   • Health check:   /api/health`);
+      if (isProd) {
+        console.log(`   • Frontend SPA:   ${frontendDistPath || 'NOT FOUND'}`);
+      }
       console.log(`   • Auth & Factory: /api/auth, /api/factory`);
       console.log(`   • Modules:        /api/guides, /api/ai, /api/jobs, /api/sustainability, /api/schemes, /api/training, /api/sound-anomaly, /api/events, /api/eval`);
     });
