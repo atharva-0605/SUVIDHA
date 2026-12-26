@@ -6,6 +6,7 @@
 
 An AI-powered, multi-tenant workspace unifying shop-floor knowledge preservation, shared machine capacity, and electricity sustainability insights for Indian manufacturing MSMEs.
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-2563EB?style=for-the-badge&logo=render&logoColor=white)](https://suvidha-ycbv.onrender.com/)
 ![React](https://img.shields.io/badge/React-18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-Express%204-339933?style=for-the-badge&logo=node.js&logoColor=white)
@@ -14,9 +15,11 @@ An AI-powered, multi-tenant workspace unifying shop-floor knowledge preservation
 ![Prisma](https://img.shields.io/badge/Prisma-6.19-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
 ![Status](https://img.shields.io/badge/Status-Academic%20Portfolio%20Prototype-0EA5E9?style=for-the-badge)
 
-**[GitHub Repository](https://github.com/atharva-0605/SUVIDHA)** • **[Interactive Architecture](architecture.html)**
+**[Live Demo](https://suvidha-ycbv.onrender.com/)** • **[GitHub Repository](https://github.com/atharva-0605/SUVIDHA)** • **[Interactive Architecture](architecture.html)**
 
 </div>
+
+> Hosted on Render's free tier. The initial request after inactivity may take approximately 50–60 seconds or longer due to cold starts.
 
 ---
 
@@ -121,6 +124,22 @@ Download [architecture.html](architecture.html) and open it locally in a browser
 
 ---
 
+## Deployment
+
+The React frontend and Express backend are hosted together as a single Render web service, connected to a separate production Neon PostgreSQL database with `pgvector`.
+
+| Component | Platform |
+|---|---|
+| Frontend & Backend | Render |
+| Database | Neon PostgreSQL + pgvector |
+| AI Integration | Google Gemini |
+| Hosting Plan | Free Tier |
+| Live Application | https://suvidha-ycbv.onrender.com/ |
+
+Live deployment checks confirmed HTTP `200` responses for `/` and `/api/health` (`database.connected: true`, `authConfigured: true`, `geminiKeyConfigured: true`), along with verified factory registration and login over HTTPS. Full end-to-end testing of every module on the live deployment has not yet been performed.
+
+---
+
 ## Installation & Setup
 
 ### Prerequisites
@@ -206,7 +225,7 @@ Results below reflect the latest verified stabilization pass using isolated test
 - **Simulated Payments & Indicative Estimates** — Marketplace escrow is simulated (`isSimulated = true`). Energy, Scope 2 (`0.716 kg CO₂/kWh`), and ESG figures are indicative estimates rather than live sub-metering or external audits.
 - **Informational Regulatory Outputs** — Scheme matching and CBAM guidance do not verify UDYAM/portal eligibility or certify legal compliance.
 - **Known Dependency Advisories** — `frontend` production audit reports `0` vulnerabilities. The root lockfile reports `4` high-severity transitive advisories under `prisma@6.19.3` (CLI tooling in `devDependencies`, not imported by the Express runtime); fixing them requires a breaking major upgrade to `prisma@8.x`.
-- **Deployment & Screenshot Basis** — Currently configured for local execution with Neon PostgreSQL and Google Gemini (no public deployment active). Screenshots use isolated demonstration records.
+- **Deployment & Screenshot Basis** — Deployed on Render Free with a separate production Neon PostgreSQL database (subject to cold-start latency after inactivity); not every module has been exercised end-to-end on the live instance yet. Screenshots use isolated demonstration records.
 
 ---
 
