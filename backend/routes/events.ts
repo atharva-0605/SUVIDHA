@@ -1,54 +1,58 @@
 /**
- * SUVIDHA — Events API Route
- * 
- * Internal endpoint to query the append-only operational event log.
+ * SUVIDHA — Factory-Scoped Audit & System Events API (PostgreSQL)
  */
 
 import { Router, Request, Response } from 'express';
-import { eventLogStore, logEvent, EventType } from '../services/eventLog.js';
+import { FactoryRole } from '@prisma/client';
+import { authenticate, requireRole, enforceFactoryScope } from '../middleware/auth.js';
+import { getFactoryEvents, logFactoryEvent } from '../services/pgEventLog.js';
 
 const router = Router();
 
+router.use(authenticate, enforceFactoryScope);
+
 /**
- * GET /api/events
- * Query system events with optional ?type= and ?limit= query params
+ * GET /api/events (SENIOR only — factory audit log)
  */
-router.get('/', (req: Request, res: Response) => {
+router.get('/', requireRole(FactoryRole.SENIOR), async (req: Request, res: Response) => {
   try {
     const type = req.query.type as string | undefined;
     const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
-
-    const events = eventLogStore.getEvents({ type, limit });
+    const data = await getFactoryEvents(req.auth!.factoryId, { type, limit });
     return res.json({
-      total: eventLogStore.getCount(),
-      returned: events.length,
+      total: data.total,
+      returned: data.events.length,
       filter: { type: type || 'all', limit },
-      events,
+      events: data.events,
     });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message || 'Failed to fetch events' });
+  } catch (err: any) {
+    console.error('[Events] list error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Failed to fetch events.' });
   }
 });
 
 /**
- * POST /api/events
- * Internal/client logging helper endpoint
+ * POST /api/events (authenticated, factoryId and userId derived strictly from auth)
  */
-router.post('/', (req: Request, res: Response) => {
+router.post('/', async (req: Request, res: Response) => {
   try {
-    const { type, payload, user_id } = req.body;
-
-    if (!type) {
+    const { type, payload } = req.body || {};
+    if (!type || typeof type !== 'string') {
       return res.status(400).json({ error: 'Event type is required.' });
     }
-
-    const event = logEvent(type as EventType, payload || {}, user_id || 'anonymous');
+    const event = await logFactoryEvent(
+      req.auth!.factoryId,
+      type.slice(0, 80),
+      payload && typeof payload === 'object' ? payload : {},
+      req.auth!.userId
+    );
     return res.status(201).json({
-      message: 'Event logged successfully',
+      message: 'Event logged successfully.',
       event,
     });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message || 'Failed to log event' });
+  } catch (err: any) {
+    console.error('[Events] create error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Failed to log event.' });
   }
 });
 

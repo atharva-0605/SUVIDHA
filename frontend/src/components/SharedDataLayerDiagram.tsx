@@ -1,19 +1,18 @@
 import React, { useState } from 'react';
-import { 
-  Mic, 
-  Layers, 
-  Leaf, 
-  Sparkles, 
-  CheckCircle2, 
-  Database, 
-  Cpu, 
-  Bot, 
-  Clock, 
-  FileText, 
+import {
+  Mic,
+  Layers,
+  Leaf,
+  FileText,
   ShieldCheck,
-  Zap,
-  TrendingDown,
-  Info
+  Bot,
+  Search,
+  CalendarCheck,
+  ClipboardCheck,
+  BarChart3,
+  Sliders,
+  Download,
+  Sparkles,
 } from 'lucide-react';
 
 interface SharedDataLayerDiagramProps {
@@ -21,408 +20,296 @@ interface SharedDataLayerDiagramProps {
   onSelectWorkflow?: (workflow: 'knowledge' | 'marketplace' | 'sustainability') => void;
 }
 
+type WorkflowKey = 'knowledge' | 'marketplace' | 'sustainability';
+
+interface WorkflowStep {
+  num: string;
+  title: string;
+  description: string;
+  tag: string;
+  icon: React.ElementType;
+}
+
+const WORKFLOWS: Record<
+  WorkflowKey,
+  {
+    label: string;
+    subtitle: string;
+    badge: string;
+    accentLine: string;
+    badgeClass: string;
+    cardClass: string;
+    numClass: string;
+    iconBoxClass: string;
+    iconClass: string;
+    tagClass: string;
+    tabActiveClass: string;
+    tabIcon: React.ElementType;
+    steps: WorkflowStep[];
+  }
+> = {
+  knowledge: {
+    label: 'Knowledge Hub',
+    subtitle: 'Turn spoken shop-floor experience into clear, approved machine procedures.',
+    badge: 'Knowledge Hub Workflow',
+    accentLine: '#F59E0B',
+    badgeClass: 'text-amber-800 bg-amber-50 border-amber-200',
+    cardClass: 'bg-amber-50/35 border-amber-300 shadow-xs',
+    numClass: 'bg-amber-500 text-white shadow-xs',
+    iconBoxClass: 'bg-amber-50 border-amber-200/80',
+    iconClass: 'text-amber-600',
+    tagClass: 'text-amber-900 bg-amber-50 border-amber-200',
+    tabActiveClass: 'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
+    tabIcon: Mic,
+    steps: [
+      {
+        num: '01',
+        title: 'Record Expert Knowledge',
+        description:
+          'Capture experienced worker tips by voice, audio upload, or typed notes in English, Hindi, or Marathi.',
+        tag: 'Voice or Text',
+        icon: Mic,
+      },
+      {
+        num: '02',
+        title: 'Create Machine Procedures',
+        description:
+          'Organize raw notes into clear steps, tools, safety warnings, and notes needing supervisor review.',
+        tag: 'Organize Instructions',
+        icon: FileText,
+      },
+      {
+        num: '03',
+        title: 'Review & Approve Procedures',
+        description:
+          'Seniors verify, edit, and approve procedures before preparing them for worker search and training.',
+        tag: 'Senior Approval',
+        icon: ShieldCheck,
+      },
+      {
+        num: '04',
+        title: 'Get AI Assistance',
+        description:
+          'Operators ask questions in simple language and receive answers grounded only in approved procedures.',
+        tag: 'Verified Sources',
+        icon: Bot,
+      },
+    ],
+  },
+  marketplace: {
+    label: 'Capacity Marketplace',
+    subtitle: 'Share spare machine hours and coordinate work orders with partner factories.',
+    badge: 'Capacity Marketplace Workflow',
+    accentLine: '#0284C7',
+    badgeClass: 'text-sky-800 bg-sky-50 border-sky-200',
+    cardClass: 'bg-sky-50/35 border-sky-300 shadow-xs',
+    numClass: 'bg-sky-600 text-white shadow-xs',
+    iconBoxClass: 'bg-sky-50 border-sky-200/80',
+    iconClass: 'text-sky-600',
+    tagClass: 'text-sky-900 bg-sky-50 border-sky-200',
+    tabActiveClass: 'bg-sky-600 text-white shadow-sm shadow-sky-600/25',
+    tabIcon: Layers,
+    steps: [
+      {
+        num: '01',
+        title: 'List Available Machines',
+        description:
+          'Add idle machines with hourly rates, capabilities, power ratings, and open time slots.',
+        tag: 'Factory Listings',
+        icon: Layers,
+      },
+      {
+        num: '02',
+        title: 'Find Suitable Machines',
+        description:
+          'Browse published machines from partner factories and check clear hourly price estimates.',
+        tag: 'Catalog & Estimates',
+        icon: Search,
+      },
+      {
+        num: '03',
+        title: 'Book Production Slots',
+        description:
+          'Request available dates with automatic overlap checks and clear booking approval states.',
+        tag: 'Slot Booking',
+        icon: CalendarCheck,
+      },
+      {
+        num: '04',
+        title: 'Track Jobs & Payments',
+        description:
+          'Follow job milestones from start to completion, reviews, and simulated payment release.',
+        tag: 'Job Lifecycle',
+        icon: ClipboardCheck,
+      },
+    ],
+  },
+  sustainability: {
+    label: 'Sustainability Advisor',
+    subtitle: 'Understand electricity use, explore potential savings, and export clear summaries.',
+    badge: 'Sustainability Advisor Workflow',
+    accentLine: '#0D9488',
+    badgeClass: 'text-teal-800 bg-teal-50 border-teal-200',
+    cardClass: 'bg-teal-50/35 border-teal-300 shadow-xs',
+    numClass: 'bg-teal-600 text-white shadow-xs',
+    iconBoxClass: 'bg-teal-50 border-teal-200/80',
+    iconClass: 'text-teal-600',
+    tagClass: 'text-teal-900 bg-teal-50 border-teal-200',
+    tabActiveClass: 'bg-teal-600 text-white shadow-sm shadow-teal-600/25',
+    tabIcon: Leaf,
+    steps: [
+      {
+        num: '01',
+        title: 'Scan Electricity Bills',
+        description:
+          'Upload a bill image or PDF to extract usage values for Senior review, or enter them manually.',
+        tag: 'Review Before Saving',
+        icon: FileText,
+      },
+      {
+        num: '02',
+        title: 'Understand Energy Usage',
+        description:
+          'See bill-based electricity footprints separately from estimated machine job energy.',
+        tag: 'Clear Data Sources',
+        icon: BarChart3,
+      },
+      {
+        num: '03',
+        title: 'Explore Energy Savings',
+        description:
+          'Try simple savings scenarios and review government schemes that may fit your factory profile.',
+        tag: 'Savings & Schemes',
+        icon: Sliders,
+      },
+      {
+        num: '04',
+        title: 'Download Sustainability Reports',
+        description:
+          'Export PDF or JSON summaries with actual saved records and transparent calculation notes.',
+        tag: 'PDF & JSON',
+        icon: Download,
+      },
+    ],
+  },
+};
+
 export const SharedDataLayerDiagram: React.FC<SharedDataLayerDiagramProps> = ({
   activeWorkflow = 'knowledge',
   onSelectWorkflow,
 }) => {
-  const [internalWorkflow, setInternalWorkflow] = useState<'knowledge' | 'marketplace' | 'sustainability'>('knowledge');
+  const [internalWorkflow, setInternalWorkflow] = useState<WorkflowKey>('knowledge');
+  const currentWorkflow: WorkflowKey = activeWorkflow || internalWorkflow;
 
-  const currentWorkflow = activeWorkflow || internalWorkflow;
-  const setWorkflow = (wf: 'knowledge' | 'marketplace' | 'sustainability') => {
+  const setWorkflow = (wf: WorkflowKey) => {
     setInternalWorkflow(wf);
-    if (onSelectWorkflow) onSelectWorkflow(wf);
+    onSelectWorkflow?.(wf);
   };
 
+  const config = WORKFLOWS[currentWorkflow];
+
   return (
-    <div className="w-full p-7 sm:p-8 rounded-3xl bg-gradient-to-b from-white via-white to-slate-50/70 border border-gray-100 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.04)]">
-      
-      {/* Header & Interactive Workflow Selector */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 mb-6 border-b border-gray-100">
-        <div>
-          <div className="flex items-center space-x-2 text-amber-700 font-mono text-xs uppercase tracking-wider font-bold">
-            <Sparkles className="w-4 h-4 text-amber-600 animate-pulse" />
-            <span>Interactive Data Architecture</span>
+    <div className="w-full p-5 sm:p-7 rounded-3xl bg-white border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)]">
+      {/* Header & Horizontal 3-Workflow Selector */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-100">
+        <div className="space-y-1">
+          <div className="inline-flex items-center space-x-1.5 text-amber-700 text-[11px] uppercase tracking-wider font-bold">
+            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+            <span>Platform Guide</span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight mt-1">
-            Shared Data Layer Architecture
+          <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            How SUVIDHA Works
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Select a module to inspect its dedicated data flow, AI transformation pipeline, and shared data layer link:
+          <p className="text-xs sm:text-sm text-slate-500">
+            Choose a module to see the four simple steps your team follows.
           </p>
         </div>
 
-        {/* 3 Workflow Switcher Tabs */}
-        <div className="flex flex-wrap gap-2 bg-slate-100/80 p-1.5 rounded-full border border-slate-200/80">
-          <button
-            onClick={() => setWorkflow('knowledge')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 ease-in-out flex items-center space-x-2 cursor-pointer btn-scale ${
-              currentWorkflow === 'knowledge'
-                ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/25'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-            }`}
-          >
-            <Mic className="w-4 h-4" />
-            <span>1. Knowledge & RAG</span>
-          </button>
-
-          <button
-            onClick={() => setWorkflow('marketplace')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 ease-in-out flex items-center space-x-2 cursor-pointer btn-scale ${
-              currentWorkflow === 'marketplace'
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/25'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>2. Marketplace</span>
-          </button>
-
-          <button
-            onClick={() => setWorkflow('sustainability')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 ease-in-out flex items-center space-x-2 cursor-pointer btn-scale ${
-              currentWorkflow === 'sustainability'
-                ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/25'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-            }`}
-          >
-            <Leaf className="w-4 h-4" />
-            <span>3. Sustainability</span>
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl sm:rounded-full border border-slate-200/80 shrink-0 w-full lg:w-auto">
+          {(['knowledge', 'marketplace', 'sustainability'] as WorkflowKey[]).map((key) => {
+            const wf = WORKFLOWS[key];
+            const Icon = wf.tabIcon;
+            const active = currentWorkflow === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setWorkflow(key)}
+                className={`px-3.5 py-2 rounded-xl sm:rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap btn-scale ${
+                  active
+                    ? wf.tabActiveClass
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{wf.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* DIAGRAM 1: KNOWLEDGE CAPTURE & RAG WORKFLOW */}
-      {currentWorkflow === 'knowledge' && (
-        <div className="space-y-6 animate-fade-in">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-              Module 1 Workflow: Spoken Tacit Knowledge to Grounded AI Mentor
-            </span>
-            <div className="flex items-center space-x-1.5 text-xs text-amber-700 font-mono">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-              <span>Real-Time Cosine RAG Engine</span>
-            </div>
-          </div>
-
-          {/* Animated SVG Pipeline Flow Bar */}
-          <div className="hidden md:block relative h-2 overflow-hidden rounded-full bg-amber-50 border border-amber-200/60">
-            <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 600 6">
-              <line x1="0" y1="3" x2="600" y2="3" stroke="#F59E0B" strokeWidth="4" className="animate-flow-dash" />
-            </svg>
-          </div>
-
-          {/* 4-Stage Horizontal Pipeline with Card Lift and Stagger */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
-            
-            {/* Stage 1: Senior Worker Audio */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-mono flex items-center justify-center">
-                  01
-                </span>
-                <Mic className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Voice Note Ingestion</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Senior operator records shop-floor audio notes (dial calibration, coolant flushing, pressure reset).
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-amber-800 bg-amber-50 p-1.5 rounded-lg border border-amber-200 flex items-center justify-between">
-                <span>MediaRecorder API</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              </div>
-            </div>
-
-            {/* Stage 2: Multimodal Schema Extractor */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-mono flex items-center justify-center">
-                  02
-                </span>
-                <Cpu className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Schema Structuring</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Gemini 3.6 Flash normalizes speech into strict JSON: steps, lockout warnings, tools, and operator pitfalls.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-emerald-800 bg-emerald-50 p-1.5 rounded-lg border border-emerald-200 flex items-center justify-between">
-                <span>JSON Mode Guaranteed</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              </div>
-            </div>
-
-            {/* Stage 3: Step-Level Chunk Vector Index */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-mono flex items-center justify-center">
-                  03
-                </span>
-                <Database className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Vector Indexing</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Decomposes into step chunks with TF-IDF domain weighting + Cosine similarity retrieval space.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-sky-800 bg-sky-50 p-1.5 rounded-lg border border-sky-200">
-                Step-Level Granularity
-              </div>
-            </div>
-
-            {/* Stage 4: Grounded AI Mentor + Refusal Guardrail */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-amber-50/20 border border-amber-300 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold font-mono flex items-center justify-center shadow-xs">
-                  04
-                </span>
-                <Bot className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Grounded RAG Mentor</h4>
-                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                  Answers junior staff queries with exact worker citations and safe refusal when score &lt; 65%.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-amber-900 bg-amber-100/70 p-1.5 rounded-lg border border-amber-300 font-bold flex items-center justify-between">
-                <span>65% Safety Guardrail</span>
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
-              </div>
-            </div>
-
-          </div>
-
-          {/* Shared Data Layer Connection Banner */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50/70 via-white to-slate-50/70 border border-amber-200 flex items-start space-x-2.5 text-xs text-slate-700 shadow-2xs">
-            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <span>
-              <strong>Cross-Module Linkage:</strong> Maintenance protocols captured here (e.g. lathe lubrication & alignment) directly lower machine idling power draw in the <strong>Sustainability Advisor</strong> and calibrate machine wear in the <strong>Capacity Marketplace</strong>.
-            </span>
-          </div>
+      {/* Active Workflow 4-Step Cards */}
+      <div className="space-y-5 animate-fade-in">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={`text-xs font-bold px-3 py-1 rounded-full border ${config.badgeClass}`}>
+            {config.badge}
+          </span>
+          <span className="text-xs text-slate-500">{config.subtitle}</span>
         </div>
-      )}
 
-      {/* DIAGRAM 2: CAPACITY MARKETPLACE WORKFLOW */}
-      {currentWorkflow === 'marketplace' && (
-        <div className="space-y-6 animate-fade-in">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-800 bg-sky-50 px-3 py-1 rounded-full border border-sky-200">
-              Module 2 Workflow: Idle Machine Hours to Collaborative Production
-            </span>
-            <div className="flex items-center space-x-1.5 text-xs text-sky-700 font-mono">
-              <span className="w-2 h-2 rounded-full bg-sky-500 animate-ping" />
-              <span>Regional SME Capacity Router</span>
-            </div>
-          </div>
-
-          {/* Animated SVG Pipeline Flow Bar */}
-          <div className="hidden md:block relative h-2 overflow-hidden rounded-full bg-sky-50 border border-sky-200/60">
-            <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 600 6">
-              <line x1="0" y1="3" x2="600" y2="3" stroke="#0284C7" strokeWidth="4" className="animate-flow-dash" />
-            </svg>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            
-            {/* Step 1 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-800 text-xs font-bold font-mono flex items-center justify-center">
-                  01
-                </span>
-                <Clock className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Idle Run-Hour Telemetry</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Machines log unutilized shift hours (night slots, weekend buffers) across regional factories.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-sky-800 bg-sky-50 p-1.5 rounded-lg border border-sky-200">
-                12 Regional SME Nodes
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-800 text-xs font-bold font-mono flex items-center justify-center">
-                  02
-                </span>
-                <Layers className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">AI Compatibility Matching</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Matches job specifications against tool tonnage, axis travel, operator availability, and distance.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-slate-700 bg-white p-1.5 rounded-lg border border-slate-200">
-                Capability & Radius Matcher
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-800 text-xs font-bold font-mono flex items-center justify-center">
-                  03
-                </span>
-                <Zap className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Slot Reservation Modal</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  SMEs reserve certified machine hours on-demand with transparent hourly tariffs without capex expense.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-emerald-800 bg-emerald-50 p-1.5 rounded-lg border border-emerald-200">
-                Hourly Tariff & Overtime Offset
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-sky-50/20 border border-sky-300 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-bold font-mono flex items-center justify-center">
-                  04
-                </span>
-                <CheckCircle2 className="w-4 h-4 text-sky-700" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Contract & Telemetry Link</h4>
-                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                  Executed run-hours sync back into the shared data layer to verify electrical usage & carbon footprints.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-sky-900 bg-sky-100/70 p-1.5 rounded-lg border border-sky-300 font-bold">
-                Run-Hour Auditing Active
-              </div>
-            </div>
-
-          </div>
-
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50/70 via-white to-slate-50/70 border border-sky-200 flex items-start space-x-2.5 text-xs text-slate-700 shadow-2xs">
-            <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-            <span>
-              <strong>Cross-Module Linkage:</strong> Shift bookings dynamically update factory connected load and peak demand data inside the <strong>Sustainability Advisor</strong> for Time-of-Day (TOD) bill optimization.
-            </span>
-          </div>
+        {/* Subtle Progress Line */}
+        <div className="hidden md:block relative h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 600 6">
+            <line
+              x1="0"
+              y1="3"
+              x2="600"
+              y2="3"
+              stroke={config.accentLine}
+              strokeWidth="4"
+              className="animate-flow-dash"
+            />
+          </svg>
         </div>
-      )}
 
-      {/* DIAGRAM 3: SUSTAINABILITY ADVISOR WORKFLOW */}
-      {currentWorkflow === 'sustainability' && (
-        <div className="space-y-6 animate-fade-in">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-              Module 3 Workflow: Industrial Utility Billing to Green Finance Audit
-            </span>
-            <div className="flex items-center space-x-1.5 text-xs text-teal-700 font-mono">
-              <span className="w-2 h-2 rounded-full bg-teal-500 animate-ping" />
-              <span>SIDBI 4E Resilience Pipeline</span>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+          {config.steps.map((step) => {
+            const StepIcon = step.icon;
+            return (
+              <div
+                key={step.num}
+                className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 card-lift h-full ${config.cardClass}`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`w-7 h-7 rounded-full text-xs font-bold font-mono flex items-center justify-center ${config.numClass}`}
+                    >
+                      {step.num}
+                    </span>
+                    <span
+                      className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${config.iconBoxClass}`}
+                    >
+                      <StepIcon className={`w-4 h-4 ${config.iconClass}`} />
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">{step.title}</h4>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                      {step.description}
+                    </p>
+                  </div>
+                </div>
 
-          {/* Animated SVG Pipeline Flow Bar */}
-          <div className="hidden md:block relative h-2 overflow-hidden rounded-full bg-teal-50 border border-teal-200/60">
-            <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 600 6">
-              <line x1="0" y1="3" x2="600" y2="3" stroke="#0D9488" strokeWidth="4" className="animate-flow-dash" />
-            </svg>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            
-            {/* Step 1 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono flex items-center justify-center">
-                  01
-                </span>
-                <FileText className="w-4 h-4 text-teal-600" />
+                <div className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border text-center ${config.tagClass}`}>
+                  {step.tag}
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Utility Bill OCR Ingestion</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Extracts billed demand (kVA), kWh consumption, and power factor penalty from utility bills.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-teal-800 bg-teal-50 p-1.5 rounded-lg border border-teal-200">
-                MSEDCL / State DISCOM OCR
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono flex items-center justify-center">
-                  02
-                </span>
-                <Sparkles className="w-4 h-4 text-teal-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">ESG Resilience Index</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Computes single composite 74/100 score weighing energy efficiency, idle run drag, and carbon avoided.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-slate-700 bg-white p-1.5 rounded-lg border border-slate-200">
-                Weighted Algorithmic Index
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/60 border border-gray-100 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono flex items-center justify-center">
-                  03
-                </span>
-                <TrendingDown className="w-4 h-4 text-teal-600" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Actionable Interventions</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Generates 3 concrete industrial recommendations (capacitor bank PF correction, off-peak shift, lubrication).
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-emerald-800 bg-emerald-50 p-1.5 rounded-lg border border-emerald-200">
-                ₹42,000 / mo Savings
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="p-5 rounded-2xl bg-gradient-to-b from-white to-teal-50/20 border border-teal-300 flex flex-col justify-between space-y-3 card-lift shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold font-mono flex items-center justify-center">
-                  04
-                </span>
-                <ShieldCheck className="w-4 h-4 text-teal-700" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-900">Exportable Green Audit</h4>
-                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                  Generates an exportable PDF audit complying with SIDBI 4E green finance guidelines for interest concessions.
-                </p>
-              </div>
-              <div className="text-[11px] font-mono text-teal-900 bg-teal-100/70 p-1.5 rounded-lg border border-teal-300 font-bold">
-                150 bps Loan Concession
-              </div>
-            </div>
-
-          </div>
-
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-50/70 via-white to-slate-50/70 border border-teal-200 flex items-start space-x-2.5 text-xs text-slate-700 shadow-2xs">
-            <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-            <span>
-              <strong>Cross-Module Linkage:</strong> Incorporates procedural efficiency tips from <strong>Knowledge Capture</strong> and utilization telemetry from the <strong>Capacity Marketplace</strong> to dynamically recalculate carbon avoidance (14.8 Tons/yr).
-            </span>
-          </div>
+            );
+          })}
         </div>
-      )}
-
+      </div>
     </div>
   );
 };

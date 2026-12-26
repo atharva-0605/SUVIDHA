@@ -1,9 +1,10 @@
 /**
  * SUVIDHA — PWA Service Worker
- * Caches core app shell and static resources for resilient offline shop-floor operation.
+ * Caches core app shell and static resources only.
+ * Never caches live /api/* responses.
  */
 
-const CACHE_NAME = 'suvidha-shell-v1';
+const CACHE_NAME = 'suvidha-shell-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -14,7 +15,6 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[ServiceWorker] Caching app shell');
       return cache.addAll(STATIC_ASSETS).catch((err) => {
         console.warn('[ServiceWorker] Some assets failed to cache:', err);
       });
@@ -29,10 +29,7 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         cacheNames
           .filter((name) => name !== CACHE_NAME)
-          .map((name) => {
-            console.log('[ServiceWorker] Deleting old cache:', name);
-            return caches.delete(name);
-          })
+          .map((name) => caches.delete(name))
       );
     })
   );
@@ -43,20 +40,23 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Allow non-GET and chrome-extension / dev tools to pass through
+  // Only handle GET requests
   if (request.method !== 'GET') return;
 
-  // For navigation (HTML document requests), try network first, fallback to cached index.html
+  // Never intercept or cache live API responses or cross-origin requests
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Navigation requests: network first, fallback to cached app shell
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
-      })
+      fetch(request).catch(() => caches.match('/index.html') || caches.match('/'))
     );
     return;
   }
 
-  // For static assets (scripts, styles, images)
+  // Static assets: cache first, populate on miss
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.endsWith('.js') ||
@@ -74,19 +74,14 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return networkRes;
-        }).catch(() => {
-          // offline fallback
-          return cached;
         });
       })
     );
     return;
   }
 
-  // Network first for all other requests
+  // Other same-origin static files: network first, cache fallback
   event.respondWith(
-    fetch(request).catch(() => {
-      return caches.match(request);
-    })
+    fetch(request).catch(() => caches.match(request))
   );
 });

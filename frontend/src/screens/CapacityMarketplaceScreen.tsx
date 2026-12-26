@@ -39,6 +39,12 @@ import {
 } from '../types';
 import { 
   getMachineRates, 
+  getMachineListings,
+  createMachineListing,
+  updateMachineListing,
+  deleteMachineListing,
+  addMachineAvailability,
+  deleteMachineAvailability,
   createJob, 
   getGuides, 
   getAllJobs, 
@@ -46,8 +52,8 @@ import {
   updateJobStatus, 
   payJobEscrow, 
   releaseJobEscrow, 
-  submitJobReview, 
-  getMachineTrustStats 
+  submitJobReview,
+  ApiError,
 } from '../utils/api';
 
 interface CapacityMarketplaceScreenProps {
@@ -83,6 +89,8 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   const [customHourlyRate, setCustomHourlyRate] = useState<number>(850);
   const [customTariff, setCustomTariff] = useState<number>(8.50);
   const [selectedGuideId, setSelectedGuideId] = useState<string>('');
+  const [selectedSlotId, setSelectedSlotId] = useState<string>('');
+  const [gridEmissionFactor, setGridEmissionFactor] = useState<number>(0.716);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [createdJobData, setCreatedJobData] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,6 +103,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   const [isLoadingJobs, setIsLoadingJobs] = useState<boolean>(false);
 
   // Quote Estimator State
+  const [quoteListingId, setQuoteListingId] = useState<string>('');
   const [quoteMachineType, setQuoteMachineType] = useState<string>('5-Axis VMC Milling');
   const [quoteHours, setQuoteHours] = useState<number>(12);
   const [quoteMaterial, setQuoteMaterial] = useState<string>('Aluminum 6061');
@@ -105,261 +114,199 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
 
   // Escrow UPI Modal State
   const [escrowJob, setEscrowJob] = useState<JobRecord | null>(null);
-  const [upiVpa, setUpiVpa] = useState<string>('demo.msme@oksbi');
+  const [upiVpa, setUpiVpa] = useState<string>('');
   const [isEscrowPaying, setIsEscrowPaying] = useState<boolean>(false);
   const [escrowSuccessMsg, setEscrowSuccessMsg] = useState<string>('');
+  const [actionErrorMsg, setActionErrorMsg] = useState<string>('');
 
   // Rating & Review Modal State
   const [reviewJob, setReviewJob] = useState<JobRecord | null>(null);
   const [reviewRating, setReviewRating] = useState({ quality: 5, timeliness: 5, communication: 5 });
   const [reviewComment, setReviewComment] = useState<string>('');
-  const [reviewerName, setReviewerName] = useState<string>('Subcontracting Works Manager');
+  const [reviewerName, setReviewerName] = useState<string>('');
   const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
 
-  // 12 Unique Regional SME Machine Listings with Udyam Registration & Trust Metrics
-  const [machines] = useState<MachineListing[]>([
-    {
-      id: 'mach-01',
-      machineType: 'CNC Turning Center',
-      model: 'Ace Micromatic DX-200 (8-Station Turret)',
-      factoryName: 'Shree Precision Industries',
-      location: 'Peenya Industrial Estate, Bengaluru',
-      distanceKm: 2.1,
-      availableSlot: 'Today, 2:00 PM – 10:00 PM (8 hrs idle)',
-      hourlyRateInr: 450,
-      operatorIncluded: true,
-      powerRatingKw: 11.5,
-      status: 'available',
-      matchScorePercent: 98,
-      udyamNumber: 'UDYAM-KR-03-0019284',
-      avgRating: 4.9,
-      totalReviews: 28,
-      completedJobs: 36,
-      onTimePct: 98,
-    },
-    {
-      id: 'mach-02',
-      machineType: '5-Axis VMC Milling',
-      model: 'BFW Agni 45 Vertical Machining Center',
-      factoryName: 'Kaveri Aerospace Tooling',
-      location: 'Bommasandra Industrial Area, Bengaluru',
-      distanceKm: 6.4,
-      availableSlot: 'Tomorrow, 6:00 AM – 2:00 PM (8 hrs idle)',
-      hourlyRateInr: 850,
-      operatorIncluded: true,
-      powerRatingKw: 18.0,
-      status: 'available',
-      matchScorePercent: 95,
-      udyamNumber: 'UDYAM-KR-03-0024910',
-      avgRating: 4.8,
-      totalReviews: 19,
-      completedJobs: 24,
-      onTimePct: 96,
-    },
-    {
-      id: 'mach-03',
-      machineType: '100T Hydraulic Forming Press',
-      model: 'Rexroth H-Frame Deep Draw Press',
-      factoryName: 'Apex Metal Stampings Ltd',
-      location: 'Bhosari MIDC, Pune',
-      distanceKm: 4.8,
-      availableSlot: 'Today, Night Shift (10:00 PM – 6:00 AM)',
-      hourlyRateInr: 550,
-      operatorIncluded: true,
-      powerRatingKw: 22.0,
-      status: 'available',
-      matchScorePercent: 91,
-      udyamNumber: 'UDYAM-MH-12-0048192',
-      avgRating: 4.7,
-      totalReviews: 14,
-      completedJobs: 18,
-      onTimePct: 94,
-    },
-    {
-      id: 'mach-04',
-      machineType: '4kW Fiber Laser Sheet Cutter',
-      model: 'Bystronic BySmart Fiber 3015',
-      factoryName: 'Sahyadri Laser Tech Works',
-      location: 'Chakan Industrial Corridor, Pune',
-      distanceKm: 9.3,
-      availableSlot: 'Today, 4:00 PM – 12:00 AM (8 hrs idle)',
-      hourlyRateInr: 1200,
-      operatorIncluded: true,
-      powerRatingKw: 28.5,
-      status: 'available',
-      matchScorePercent: 89,
-      udyamNumber: 'UDYAM-MH-12-0078120',
-      avgRating: 4.9,
-      totalReviews: 32,
-      completedJobs: 42,
-      onTimePct: 99,
-    },
-    {
-      id: 'mach-05',
-      machineType: 'Plastic Injection Molding',
-      model: 'Windsor Excel 150T Servo-Hydraulic',
-      factoryName: 'Maruti Polymould Components',
-      location: 'Aji GIDC Industrial Zone, Rajkot',
-      distanceKm: 3.2,
-      availableSlot: 'Tomorrow, 8:00 AM – 4:00 PM (8 hrs idle)',
-      hourlyRateInr: 480,
-      operatorIncluded: false,
-      powerRatingKw: 15.0,
-      status: 'available',
-      matchScorePercent: 88,
-      udyamNumber: 'UDYAM-GJ-01-0038102',
-      avgRating: 4.6,
-      totalReviews: 11,
-      completedJobs: 15,
-      onTimePct: 93,
-    },
-    {
-      id: 'mach-06',
-      machineType: 'Wire EDM Spark Erosion',
-      model: 'Electronica Maxicut e+ High-Precision',
-      factoryName: 'Dev Precision Dies & Molds',
-      location: 'Metoda GIDC Estate, Rajkot',
-      distanceKm: 5.7,
-      availableSlot: 'Today, 6:00 PM – 2:00 AM (8 hrs idle)',
-      hourlyRateInr: 650,
-      operatorIncluded: true,
-      powerRatingKw: 8.5,
-      status: 'available',
-      matchScorePercent: 87,
-      udyamNumber: 'UDYAM-GJ-01-0091823',
-      avgRating: 4.8,
-      totalReviews: 23,
-      completedJobs: 29,
-      onTimePct: 97,
-    },
-    {
-      id: 'mach-07',
-      machineType: 'CNC Turning Center',
-      model: 'LMW Smarturn Heavy-Duty Lathe',
-      factoryName: 'Lakshmi Precision Engineering',
-      location: 'SIDCO Industrial Estate, Coimbatore',
-      distanceKm: 4.1,
-      availableSlot: 'Tomorrow, 2:00 PM – 10:00 PM (8 hrs idle)',
-      hourlyRateInr: 420,
-      operatorIncluded: true,
-      powerRatingKw: 11.0,
-      status: 'available',
-      matchScorePercent: 86,
-      udyamNumber: 'UDYAM-TN-03-0056192',
-      avgRating: 4.7,
-      totalReviews: 16,
-      completedJobs: 22,
-      onTimePct: 95,
-    },
-    {
-      id: 'mach-08',
-      machineType: '5-Axis VMC Milling',
-      model: 'Jyoti VMC 850 Performance Center',
-      factoryName: 'Kovai High-Tech Tooling',
-      location: 'Kurichi Industrial Estate, Coimbatore',
-      distanceKm: 7.8,
-      availableSlot: 'Today, Night Shift (10:00 PM – 6:00 AM)',
-      hourlyRateInr: 800,
-      operatorIncluded: false,
-      powerRatingKw: 17.5,
-      status: 'available',
-      matchScorePercent: 85,
-      udyamNumber: 'UDYAM-TN-03-0081290',
-      avgRating: 4.9,
-      totalReviews: 21,
-      completedJobs: 28,
-      onTimePct: 98,
-    },
-    {
-      id: 'mach-09',
-      machineType: '100T Hydraulic Forming Press',
-      model: 'Godrej 120T Precision Cold Forging',
-      factoryName: 'Vardhman Auto Forgings',
-      location: 'Focal Point Industrial Area, Ludhiana',
-      distanceKm: 8.2,
-      availableSlot: 'Tomorrow, 10:00 AM – 6:00 PM (8 hrs idle)',
-      hourlyRateInr: 580,
-      operatorIncluded: true,
-      powerRatingKw: 24.0,
-      status: 'available',
-      matchScorePercent: 84,
-      udyamNumber: 'UDYAM-PB-10-0012984',
-      avgRating: 4.6,
-      totalReviews: 9,
-      completedJobs: 12,
-      onTimePct: 92,
-    },
-    {
-      id: 'mach-10',
-      machineType: '4kW Fiber Laser Sheet Cutter',
-      model: 'Amada Ensis 3015 AJ Fiber Laser',
-      factoryName: 'Punjab Heavy Engineering Hub',
-      location: 'Industrial Area B, Ludhiana',
-      distanceKm: 12.0,
-      availableSlot: 'Today, 12:00 PM – 8:00 PM (8 hrs idle)',
-      hourlyRateInr: 1350,
-      operatorIncluded: true,
-      powerRatingKw: 30.0,
-      status: 'available',
-      matchScorePercent: 83,
-      udyamNumber: 'UDYAM-PB-10-0077182',
-      avgRating: 4.8,
-      totalReviews: 27,
-      completedJobs: 34,
-      onTimePct: 99,
-    },
-    {
-      id: 'mach-11',
-      machineType: 'Industrial Steam Boiler',
-      model: 'Thermax 2.5 TPH High-Pressure Steam Generator',
-      factoryName: 'Apex Thermal & Utility Works',
-      location: 'Bhosari MIDC, Pune',
-      distanceKm: 3.8,
-      availableSlot: 'Today, Continuous Steam Shift (8 hrs idle)',
-      hourlyRateInr: 350,
-      operatorIncluded: true,
-      powerRatingKw: 45.0,
-      status: 'available',
-      matchScorePercent: 92,
-      udyamNumber: 'UDYAM-MH-12-0091824',
-      avgRating: 4.7,
-      totalReviews: 18,
-      completedJobs: 25,
-      onTimePct: 96,
-    },
-    {
-      id: 'mach-12',
-      machineType: 'Plastic Injection Molding',
-      model: 'Battenfeld 200T HM Twin-Shot Machine',
-      factoryName: 'Coromandel Polytech Components',
-      location: 'Oragadam Industrial Corridor, Chennai',
-      distanceKm: 11.4,
-      availableSlot: 'Tomorrow, 6:00 AM – 2:00 PM (8 hrs idle)',
-      hourlyRateInr: 620,
-      operatorIncluded: true,
-      powerRatingKw: 19.5,
-      status: 'available',
-      matchScorePercent: 82,
-      udyamNumber: 'UDYAM-TN-02-0044198',
-      avgRating: 4.8,
-      totalReviews: 15,
-      completedJobs: 19,
-      onTimePct: 95,
-    },
-  ]);
+  // Machine listings come from PostgreSQL (own factory + other factories' explicitly published listings)
+  const [machines, setMachines] = useState<any[]>([]);
+  const [isLoadingMachines, setIsLoadingMachines] = useState<boolean>(false);
+  const [showAddListingModal, setShowAddListingModal] = useState<boolean>(false);
+  const [editingListing, setEditingListing] = useState<any | null>(null);
+  const [availabilityListing, setAvailabilityListing] = useState<any | null>(null);
+  const [newSlotStart, setNewSlotStart] = useState<string>('');
+  const [newSlotEnd, setNewSlotEnd] = useState<string>('');
+  const [isSavingSlot, setIsSavingSlot] = useState<boolean>(false);
+  const [isSavingListing, setIsSavingListing] = useState<boolean>(false);
+  const [newListing, setNewListing] = useState({
+    machineType: 'CNC Turning Center',
+    model: '',
+    location: '',
+    hourlyRateInr: 500,
+    powerRatingKw: 12,
+    operatorIncluded: false,
+    isPublished: false,
+  });
+
+  const refreshListings = async () => {
+    setIsLoadingMachines(true);
+    try {
+      const data = await getMachineListings();
+      setMachines(Array.isArray(data?.listings) ? data.listings : []);
+    } catch (err: any) {
+      console.warn('Could not load machine listings:', err);
+      setActionErrorMsg(`Could not load machine listings: ${err.message || 'API error'}`);
+    } finally {
+      setIsLoadingMachines(false);
+    }
+  };
 
   // Load machine benchmark rates, senior guides, and active jobs
   const refreshJobs = async () => {
+    if (currentRole !== 'senior') {
+      setJobs([]);
+      return;
+    }
     setIsLoadingJobs(true);
     try {
       const data = await getAllJobs();
       if (data?.jobs && Array.isArray(data.jobs)) {
         setJobs(data.jobs);
       }
-    } catch (err) {
-      console.warn('Could not load jobs:', err);
+    } catch (err: any) {
+      if (!(err instanceof ApiError && err.status === 403)) {
+        console.warn('Could not load jobs:', err);
+      }
     } finally {
       setIsLoadingJobs(false);
+    }
+  };
+
+  const handleCreateListing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newListing.model.trim()) {
+      setActionErrorMsg('Machine model name is required.');
+      return;
+    }
+    setIsSavingListing(true);
+    setActionErrorMsg('');
+    try {
+      await createMachineListing({
+        machineType: newListing.machineType,
+        model: newListing.model.trim(),
+        location: newListing.location.trim() || undefined,
+        hourlyRateInr: Number(newListing.hourlyRateInr),
+        powerRatingKw: Number(newListing.powerRatingKw),
+        operatorIncluded: newListing.operatorIncluded,
+        isPublished: newListing.isPublished,
+      });
+      setShowAddListingModal(false);
+      setNewListing({
+        machineType: 'CNC Turning Center',
+        model: '',
+        location: '',
+        hourlyRateInr: 500,
+        powerRatingKw: 12,
+        operatorIncluded: false,
+        isPublished: false,
+      });
+      await refreshListings();
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to create listing: ${err.message || 'API error'}`);
+    } finally {
+      setIsSavingListing(false);
+    }
+  };
+
+  const handleTogglePublish = async (m: any) => {
+    setActionErrorMsg('');
+    try {
+      await updateMachineListing(m.id, { isPublished: !m.isPublished });
+      await refreshListings();
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to update listing visibility: ${err.message || 'API error'}`);
+    }
+  };
+
+  const handleDeleteListing = async (id: string) => {
+    setActionErrorMsg('');
+    try {
+      await deleteMachineListing(id);
+      await refreshListings();
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to delete listing: ${err.message || 'API error'}`);
+    }
+  };
+
+  const handleToggleAvailabilityStatus = async (m: any) => {
+    setActionErrorMsg('');
+    try {
+      const nextStatus = m.status === 'booked' ? 'available' : 'booked';
+      await updateMachineListing(m.id, { status: nextStatus });
+      await refreshListings();
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to update availability status: ${err.message || 'API error'}`);
+    }
+  };
+
+  const handleSaveEditedListing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingListing) return;
+    setIsSavingListing(true);
+    setActionErrorMsg('');
+    try {
+      await updateMachineListing(editingListing.id, {
+        model: editingListing.model,
+        location: editingListing.location,
+        hourlyRateInr: Number(editingListing.hourlyRateInr),
+        powerRatingKw: Number(editingListing.powerRatingKw),
+        operatorIncluded: Boolean(editingListing.operatorIncluded),
+        isPublished: Boolean(editingListing.isPublished),
+        status: editingListing.status === 'booked' ? 'booked' : 'available',
+      });
+      setEditingListing(null);
+      await refreshListings();
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to update listing: ${err.message || 'API error'}`);
+    } finally {
+      setIsSavingListing(false);
+    }
+  };
+
+  const handleAddSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!availabilityListing || !newSlotStart || !newSlotEnd) {
+      setActionErrorMsg('Select both start and end times for the availability window.');
+      return;
+    }
+    setIsSavingSlot(true);
+    setActionErrorMsg('');
+    try {
+      await addMachineAvailability(availabilityListing.id, {
+        slotStart: new Date(newSlotStart).toISOString(),
+        slotEnd: new Date(newSlotEnd).toISOString(),
+      });
+      setNewSlotStart('');
+      setNewSlotEnd('');
+      await refreshListings();
+      const refreshed = await getMachineListings();
+      const updated = (refreshed.listings || []).find((l: any) => l.id === availabilityListing.id);
+      setAvailabilityListing(updated || null);
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to add slot: ${err.message || 'API error'}`);
+    } finally {
+      setIsSavingSlot(false);
+    }
+  };
+
+  const handleDeleteSlot = async (listingId: string, slotId: string) => {
+    setActionErrorMsg('');
+    try {
+      await deleteMachineAvailability(listingId, slotId);
+      await refreshListings();
+      const refreshed = await getMachineListings();
+      const updated = (refreshed.listings || []).find((l: any) => l.id === listingId);
+      setAvailabilityListing(updated || null);
+    } catch (err: any) {
+      setActionErrorMsg(`Failed to remove slot: ${err.message || 'API error'}`);
     }
   };
 
@@ -368,28 +315,30 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
       .then((data) => {
         if (data?.rates) setRateTable(data.rates);
         if (data?.defaultTariff) setCustomTariff(data.defaultTariff);
+        if (Number.isFinite(Number(data?.gridEmissionFactor))) setGridEmissionFactor(Number(data.gridEmissionFactor));
       })
       .catch((err) => console.warn('Could not load rates:', err));
 
     getGuides()
       .then((data) => {
-        if (Array.isArray(data)) {
-          setGuides(data.filter((g) => g.status === 'verified'));
-        }
+        const list = Array.isArray(data?.guides) ? data.guides : [];
+        setGuides(list.filter((g) => g.status === 'verified'));
       })
       .catch((err) => console.warn('Could not load guides:', err));
 
+    refreshListings();
     refreshJobs();
-  }, []);
+  }, [currentRole]);
 
-  // When selectedMachine changes, initialize custom rates
+  // When selectedMachine changes, initialize with actual listing rates
   useEffect(() => {
     if (selectedMachine) {
       const benchmark = rateTable[selectedMachine.machineType];
-      setCustomKwhPerHour(benchmark?.kwh_per_hour || selectedMachine.powerRatingKw || 15.0);
-      setCustomHourlyRate(benchmark?.machine_hour_rate || selectedMachine.hourlyRateInr || 500);
+      setCustomKwhPerHour(selectedMachine.powerRatingKw || benchmark?.kwh_per_hour || 15.0);
+      setCustomHourlyRate(selectedMachine.hourlyRateInr || benchmark?.machine_hour_rate || 500);
       setBookingHours(8);
       setSelectedGuideId('');
+      setSelectedSlotId(selectedMachine.availabilities?.[0]?.id || '');
       setBookingConfirmed(false);
       setCreatedJobData(null);
     }
@@ -409,7 +358,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   const energyCostInr = Number((energyKwh * customTariff).toFixed(2));
   const machineCostInr = Number((bookingHours * customHourlyRate).toFixed(2));
   const totalCostInr = Number((machineCostInr + energyCostInr).toFixed(2));
-  const co2Kg = Number((energyKwh * 0.716).toFixed(2)); // CEA grid factor 0.716 kg CO2/kWh
+  const co2Kg = Number((energyKwh * gridEmissionFactor).toFixed(2));
 
   // Selected guide efficiency calculation
   const linkedGuide = guides.find((g) => g.id === selectedGuideId);
@@ -429,6 +378,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
         kwh_per_hour: customKwhPerHour,
         tariff_per_kwh: customTariff,
         machine_hour_rate: customHourlyRate,
+        availability_id: selectedSlotId || undefined,
         procedure_id: linkedGuide?.id,
         procedure_task: linkedGuide?.task,
         efficiency_savings_pct: efficiencySavingsPct > 0 ? efficiencySavingsPct : undefined,
@@ -448,19 +398,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
       });
     } catch (err: any) {
       console.error('Booking failed:', err);
-      // Fallback local visual confirmation
-      setCreatedJobData({
-        id: `job-live-${Date.now().toString().slice(-4)}`,
-        machine_type: selectedMachine.machineType,
-        energy_kwh: energyKwh,
-        total_cost: totalCostInr,
-        co2_kg: co2Kg,
-        kwh_saved: kwhSaved,
-        cost_saved_inr: costSavedInr,
-        status: 'Requested',
-        escrow: { status: 'unfunded', amount_inr: totalCostInr },
-      });
-      setBookingConfirmed(true);
+      setActionErrorMsg(`Booking failed: ${err.message || 'Unable to reach backend API.'}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -469,49 +407,25 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   // Handle Quote Calculation
   const handleCalculateQuote = async () => {
     setIsEstimating(true);
+    setActionErrorMsg('');
     try {
       const res = await estimateJobQuote({
+        machine_listing_id: quoteListingId || undefined,
         machine_type: quoteMachineType,
         booked_hours: quoteHours,
-        raw_material: quoteMaterial,
+        material: quoteMaterial,
         quantity: quoteQuantity,
         urgency: quoteUrgency,
       });
       if (res?.quote) {
         setQuoteResult(res.quote);
+      } else {
+        throw new Error('Backend returned an empty quote estimate.');
       }
-    } catch (err) {
-      console.warn('Estimate quote fallback:', err);
-      // Deterministic fallback
-      const baseHourRate = rateTable[quoteMachineType]?.machine_hour_rate || 650;
-      const baseKwh = (rateTable[quoteMachineType]?.kwh_per_hour || 15) * quoteHours;
-      const energyCost = baseKwh * 8.5;
-      const baseMachineCost = baseHourRate * quoteHours;
-      const subtotal = baseMachineCost + energyCost;
-      const mult = quoteUrgency === 'emergency' ? 1.5 : quoteUrgency === 'rush' ? 1.25 : 1.0;
-      const total = Math.round(subtotal * mult);
-      setQuoteResult({
-        machine_type: quoteMachineType,
-        booked_hours: quoteHours,
-        raw_material: quoteMaterial,
-        quantity: quoteQuantity,
-        urgency: quoteUrgency,
-        urgency_multiplier: mult,
-        base_machine_cost: Math.round(baseMachineCost),
-        estimated_kwh: Math.round(baseKwh * 10) / 10,
-        energy_cost: Math.round(energyCost),
-        subtotal: Math.round(subtotal),
-        urgency_surcharge: Math.round(total - subtotal),
-        total_estimated_cost: total,
-        per_unit_estimated_cost: quoteQuantity > 0 ? Math.round(total / quoteQuantity) : undefined,
-        price_range: {
-          low: Math.round(total * 0.95),
-          high: Math.round(total * 1.10),
-          currency: 'INR',
-        },
-        disclaimer: 'Estimate only — actual price confirmed upon CAD drawing and toolpath inspection.',
-        estimated_at: new Date().toISOString(),
-      });
+    } catch (err: any) {
+      console.error('Estimate quote failed:', err);
+      setQuoteResult(null);
+      setActionErrorMsg(`Quote estimation failed: ${err.message || 'Unable to reach backend API.'}`);
     } finally {
       setIsEstimating(false);
     }
@@ -519,24 +433,27 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
 
   // Handle Status Update
   const handleTransitionStatus = async (jobId: string, nextStatus: JobStatus) => {
+    setActionErrorMsg('');
     try {
       await updateJobStatus(jobId, nextStatus);
       await refreshJobs();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update status:', err);
-      // Local optimistic update
-      setJobs((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, status: nextStatus } : j))
-      );
+      setActionErrorMsg(`Status update failed: ${err.message || 'Unable to reach backend API.'}`);
     }
   };
 
   // Handle Escrow Payment (Simulated UPI)
   const handlePayEscrow = async () => {
     if (!escrowJob) return;
+    if (!upiVpa.trim()) {
+      setActionErrorMsg('Please enter a valid UPI VPA before submitting simulated escrow.');
+      return;
+    }
     setIsEscrowPaying(true);
+    setActionErrorMsg('');
     try {
-      await payJobEscrow(escrowJob.id, upiVpa);
+      await payJobEscrow(escrowJob.id, upiVpa.trim());
       setEscrowSuccessMsg(`Payment of ₹${(escrowJob.escrow?.amount_inr || escrowJob.total_cost).toLocaleString()} held in simulated escrow.`);
       confetti({ particleCount: 50, spread: 60 });
       await refreshJobs();
@@ -546,24 +463,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
       }, 1400);
     } catch (err: any) {
       console.error('Escrow pay failed:', err);
-      // Optimistic fallback
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === escrowJob.id
-            ? {
-                ...j,
-                status: 'Accepted',
-                escrow: {
-                  status: 'held',
-                  amount_inr: j.total_cost,
-                  funded_at: new Date().toISOString(),
-                  upi_vpa: upiVpa,
-                },
-              }
-            : j
-        )
-      );
-      setEscrowJob(null);
+      setActionErrorMsg(`Escrow payment failed: ${err.message || 'Unable to reach backend API.'}`);
     } finally {
       setIsEscrowPaying(false);
     }
@@ -571,27 +471,14 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
 
   // Handle Escrow Release
   const handleReleaseEscrow = async (jobId: string) => {
+    setActionErrorMsg('');
     try {
       await releaseJobEscrow(jobId);
       await refreshJobs();
       confetti({ particleCount: 60, spread: 70 });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Escrow release failed:', err);
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: 'Payment Released',
-                escrow: {
-                  status: 'released',
-                  amount_inr: j.escrow?.amount_inr || j.total_cost,
-                  released_at: new Date().toISOString(),
-                },
-              }
-            : j
-        )
-      );
+      setActionErrorMsg(`Escrow release failed: ${err.message || 'Unable to reach backend API.'}`);
     }
   };
 
@@ -599,41 +486,22 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   const handleSubmitReview = async () => {
     if (!reviewJob) return;
     setIsSubmittingReview(true);
+    setActionErrorMsg('');
     try {
       await submitJobReview(reviewJob.id, {
         quality: reviewRating.quality,
         timeliness: reviewRating.timeliness,
         communication: reviewRating.communication,
-        comment: reviewComment || 'Excellent workpiece precision and seamless shift handover.',
-        reviewer_name: reviewerName || 'Subcontracting Works Manager',
+        comment: reviewComment.trim(),
+        reviewer_name: reviewerName.trim() || undefined,
       });
       await refreshJobs();
       confetti({ particleCount: 50, spread: 60 });
       setReviewJob(null);
       setReviewComment('');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Review submission failed:', err);
-      // Optimistic update
-      const avg = Number(((reviewRating.quality + reviewRating.timeliness + reviewRating.communication) / 3).toFixed(1));
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === reviewJob.id
-            ? {
-                ...j,
-                review: {
-                  quality: reviewRating.quality,
-                  timeliness: reviewRating.timeliness,
-                  communication: reviewRating.communication,
-                  rating: avg,
-                  comment: reviewComment,
-                  reviewer_name: reviewerName,
-                  submitted_at: new Date().toISOString(),
-                },
-              }
-            : j
-        )
-      );
-      setReviewJob(null);
+      setActionErrorMsg(`Review submission failed: ${err.message || 'Unable to reach backend API.'}`);
     } finally {
       setIsSubmittingReview(false);
     }
@@ -663,38 +531,42 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
   const isUdyamValid = (udyam?: string) => /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/.test(udyam || '');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 animate-fade-in">
+    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
       
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-b from-white via-white to-slate-50/70 border border-gray-100 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.04)]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)]">
         <div>
-          <div className="flex items-center space-x-2 text-sky-700 font-mono text-xs uppercase tracking-wider font-bold">
+          <div className="flex items-center space-x-2 text-sky-700 font-mono text-[11px] uppercase tracking-wider font-bold">
             <Layers className="w-4 h-4 text-sky-600" />
-            <span>Screen 3 · Shared Capacity Marketplace</span>
-            <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold flex items-center space-x-1">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" />
-              <span>Trust & Escrow Layer Active</span>
-            </span>
+            <span>Capacity Marketplace</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight mt-1">
-            Verified Regional Capacity. Zero Capex.
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+            Shared Regional Machine Capacity
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-            Book verified idle CNC, VMC, press, and laser cutter hours within a 15 km industrial radius with UDYAM format verification, quote estimation, 5-stage status tracking, and simulated UPI escrow.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+            Book idle CNC, VMC, press, and laser capacity across participating factories with real-rate quotes, availability scheduling, and simulated escrow.
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <div className="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 flex items-center space-x-2.5 text-xs text-sky-900 font-medium">
-            <Sparkles className="w-4 h-4 text-sky-600 shrink-0" />
-            <span>12 Regional MSMEs · UDYAM Format Verified</span>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200/80 flex items-center space-x-2 text-xs text-sky-900 font-semibold tabular-nums">
+            <Sparkles className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span>{machines.length} {machines.length === 1 ? 'Listing' : 'Listings'}</span>
           </div>
+          {currentRole === 'senior' && (
+            <button
+              onClick={() => setShowAddListingModal(true)}
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm shadow-sky-600/20 cursor-pointer transition-all btn-scale"
+            >
+              + List Machine
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Navigation Segmented Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-2">
-        <div className="flex items-center space-x-2 bg-slate-100 p-1.5 rounded-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
           <button
             onClick={() => setActiveTab('catalog')}
             className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-2 ${
@@ -743,9 +615,9 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
         </div>
 
         <div className="flex items-center space-x-3 text-xs text-slate-500 font-mono">
-          <span className="inline-flex items-center space-x-1">
+          <span className="inline-flex items-center space-x-1" title="UDYAM syntax validation only — not official government registration verification">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>UDYAM Format Verified</span>
+            <span>UDYAM Format Check</span>
           </span>
           <span>•</span>
           <span className="inline-flex items-center space-x-1">
@@ -790,16 +662,44 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
             </div>
 
             <span className="text-xs text-slate-500 font-mono">
-              Showing {filteredMachines.length} verified listings
+              Showing {filteredMachines.length} listings
             </span>
           </div>
 
-          {/* Machine Listings Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {actionErrorMsg && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{actionErrorMsg}</span>
+              </div>
+              <button onClick={() => setActionErrorMsg('')} className="text-rose-600 hover:text-rose-900 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Machine Listings Grid or Clean Empty State */}
+          {isLoadingMachines ? (
+            <div className="p-10 rounded-3xl bg-white border border-slate-200 text-center text-xs text-slate-500">
+              Loading machine listings...
+            </div>
+          ) : filteredMachines.length === 0 ? (
+            <div className="p-12 rounded-3xl bg-white border-2 border-dashed border-slate-200 text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center mx-auto">
+                <Layers className="w-7 h-7 text-sky-600" />
+              </div>
+              <h3 className="text-base font-bold text-gray-900">No Machine Listings Available</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                No listings are registered in your factory or published by peer factories yet.
+                {currentRole === 'senior' ? ' Use "+ List Machine" above to add your idle machine capacity, or run benchmark estimates in the Instant Quote Estimator tab.' : ' Published listings from verified factories will appear here.'}
+              </p>
+            </div>
+          ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
             {filteredMachines.map((m) => (
               <div
                 key={m.id}
-                className="card-lift p-6 rounded-3xl bg-gradient-to-b from-white via-white to-slate-50/60 border border-gray-100 hover:border-sky-300 transition-all duration-300 ease-in-out flex flex-col justify-between space-y-4 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.03)] hover:shadow-lg"
+                className="card-lift p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-sky-300 transition-all flex flex-col justify-between space-y-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] h-full"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
@@ -812,8 +712,12 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                       </h3>
                       <p className="text-xs text-slate-600 font-medium">{m.factoryName}</p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">
-                      {m.matchScorePercent}% Match
+                    <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
+                      m.isPublished
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}>
+                      {m.isPublished ? 'Published' : 'Private Draft'}
                     </span>
                   </div>
 
@@ -828,30 +732,33 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                         <span className="font-mono font-bold">{m.udyamNumber}</span>
                       </div>
                       <span className="text-[9px] text-emerald-700 font-semibold uppercase tracking-wider">
-                        {isUdyamValid(m.udyamNumber) ? 'UDYAM Format OK' : 'Unverified'}
+                        {isUdyamValid(m.udyamNumber) ? 'Format OK' : 'Unverified'}
                       </span>
                     </div>
                   )}
 
-                  {/* Ratings & On-Time Performance Trust Bar */}
+                  {/* Real Ratings & Completed Jobs Bar (zero fabricated defaults) */}
                   <div className="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 my-2">
                     <div className="flex items-center space-x-1">
-                      <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                      <span className="font-bold text-slate-900">{m.avgRating || 4.8}</span>
-                      <span className="text-slate-400">({m.totalReviews || 18} reviews)</span>
-                    </div>
-                    <div className="text-slate-600">
-                      <span className="font-bold text-emerald-700">{m.onTimePct || 96}%</span> on-time
+                      <Star className="w-3.5 h-3.5 text-amber-500" />
+                      {m.avgRating !== null && m.avgRating !== undefined ? (
+                        <>
+                          <span className="font-bold text-slate-900">{m.avgRating}</span>
+                          <span className="text-slate-400">({m.totalReviews} {m.totalReviews === 1 ? 'review' : 'reviews'})</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">No reviews yet</span>
+                      )}
                     </div>
                     <div className="text-slate-500 font-mono text-[10px]">
-                      {m.completedJobs || 24} jobs
+                      {m.completedJobs || 0} completed
                     </div>
                   </div>
 
                   <div className="space-y-1.5 pt-1 text-xs text-slate-600">
                     <div className="flex items-center space-x-1.5 text-slate-500">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{m.location} ({m.distanceKm} km)</span>
+                      <span className="truncate">{m.location}</span>
                     </div>
                     <div className="flex items-center space-x-1.5 text-slate-700">
                       <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -864,35 +771,76 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
-                  <div>
-                    <span className="text-lg font-black text-gray-900 font-mono">
-                      ₹{m.hourlyRateInr}
-                    </span>
-                    <span className="text-xs text-slate-500"> / hr</span>
-                    {m.operatorIncluded && (
-                      <span className="block text-[10px] text-emerald-600 font-semibold">
-                        ✓ Operator Included
+                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-lg font-black text-gray-900 font-mono">
+                        ₹{m.hourlyRateInr}
                       </span>
+                      <span className="text-xs text-slate-500"> / hr</span>
+                      {m.operatorIncluded && (
+                        <span className="block text-[10px] text-emerald-600 font-semibold">
+                          ✓ Operator Included
+                        </span>
+                      )}
+                    </div>
+
+                    {currentRole === 'operator' ? (
+                      <span className="px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-500 font-bold text-xs border border-slate-200">
+                        Catalog View Only
+                      </span>
+                    ) : (
+                      <button
+                        disabled={m.status === 'booked'}
+                        onClick={() => setSelectedMachine(m)}
+                        className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-xs shadow-sm transition-all duration-300 ease-in-out cursor-pointer btn-scale"
+                      >
+                        {m.status === 'booked' ? 'Booked' : 'Book Hours'}
+                      </button>
                     )}
                   </div>
 
-                  {currentRole === 'operator' ? (
-                    <span className="px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-500 font-bold text-xs border border-slate-200">
-                      Catalog View Only
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => setSelectedMachine(m)}
-                      className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm transition-all duration-300 ease-in-out cursor-pointer btn-scale"
-                    >
-                      Book Available Hours
-                    </button>
+                  {currentRole === 'senior' && m.isOwnListing && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                      <div className="flex items-center space-x-3">
+                        <button
+                          onClick={() => handleTogglePublish(m)}
+                          className="font-bold text-sky-700 hover:text-sky-900 cursor-pointer"
+                        >
+                          {m.isPublished ? 'Unpublish' : 'Publish'}
+                        </button>
+                        <button
+                          onClick={() => handleToggleAvailabilityStatus(m)}
+                          className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                        >
+                          {m.status === 'booked' ? 'Mark Available' : 'Mark Booked'}
+                        </button>
+                        <button
+                          onClick={() => setEditingListing({ ...m })}
+                          className="font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => setAvailabilityListing(m)}
+                          className="font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                        >
+                          Slots ({m.availabilities?.length || 0})
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteListing(m.id)}
+                        className="font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 
@@ -918,13 +866,36 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
             </p>
 
             <div className="space-y-4 text-xs">
+              {/* Optional Specific Listing Selection (uses real hourlyRateInr & powerRatingKw) */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Specific Machine Listing (Optional)</label>
+                <select
+                  value={quoteListingId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setQuoteListingId(id);
+                    const found = machines.find((m) => m.id === id);
+                    if (found) setQuoteMachineType(found.machineType);
+                  }}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-medium text-slate-800"
+                >
+                  <option value="">-- Category Benchmark Rate (No Specific Listing) --</option>
+                  {machines.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.model} — {m.factoryName} (₹{m.hourlyRateInr}/hr · {m.powerRatingKw} kW)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Machine Selection */}
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Target Machine Type</label>
                 <select
                   value={quoteMachineType}
+                  disabled={Boolean(quoteListingId)}
                   onChange={(e) => setQuoteMachineType(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-medium text-slate-800"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white disabled:bg-slate-100 font-medium text-slate-800"
                 >
                   <option value="CNC Turning Center">CNC Turning Center (Ace Micromatic / LMW)</option>
                   <option value="5-Axis VMC Milling">5-Axis VMC Milling (BFW Agni / Jyoti)</option>
@@ -1035,7 +1006,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                 <div className="flex items-start justify-between pb-3 border-b border-sky-100">
                   <div>
                     <span className="text-[10px] font-mono uppercase font-bold text-sky-700 bg-sky-100/80 px-2.5 py-0.5 rounded-full">
-                      Formal Quote Estimate
+                      {quoteResult.rate_source === 'listing' ? 'Actual Listing Rate' : 'Benchmark Estimate'}
                     </span>
                     <h3 className="text-xl font-black text-gray-900 mt-1">
                       ₹{quoteResult.price_range.low.toLocaleString()} – ₹{quoteResult.price_range.high.toLocaleString()}
@@ -1080,21 +1051,26 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                 <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-start space-x-2 text-[11px] text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Disclaimer:</strong> {quoteResult.disclaimer} Power tariffs assume standard HT2 industrial rate (₹8.50/kWh).
+                    <strong>Disclaimer:</strong> {quoteResult.disclaimer} Power tariff used: ₹{quoteResult.tariff_per_kwh ?? customTariff}/kWh.
                   </span>
                 </div>
 
-                {/* Action to Book Immediately */}
+                {/* Action to Book Immediately (only when a real listing exists) */}
                 <button
+                  disabled={machines.length === 0}
                   onClick={() => {
-                    const match = machines.find((m) => m.machineType === quoteResult.machine_type) || machines[0];
+                    const match =
+                      (quoteResult.listing_id && machines.find((m) => m.id === quoteResult.listing_id)) ||
+                      machines.find((m) => m.machineType === quoteResult.machine_type && m.status !== 'booked') ||
+                      machines.find((m) => m.status !== 'booked');
+                    if (!match) return;
                     setSelectedMachine(match);
                     setBookingHours(quoteResult.booked_hours);
                   }}
-                  className="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center space-x-2"
+                  className="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center space-x-2"
                 >
-                  <span>Book Capacity with this Quote</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>{machines.length === 0 ? 'Add or wait for a machine listing to book' : 'Book Capacity with this Quote'}</span>
+                  {machines.length > 0 && <ArrowRight className="w-4 h-4" />}
                 </button>
               </div>
             ) : (
@@ -1153,21 +1129,33 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
             <div className="space-y-6">
               {jobs.map((job) => {
                 const currentStatus: JobStatus = job.status || 'Requested';
-                const currentStageIdx = STAGES.findIndex((s) => s.status === currentStatus);
+                const isCancelled = currentStatus === 'Cancelled';
+                const currentStageIdx = isCancelled ? -1 : STAGES.findIndex((s) => s.status === currentStatus);
                 const escrowStatus = job.escrow?.status || 'unfunded';
+                const roleInJob = job.role_in_job || 'self';
+                const canHostAct = roleInJob === 'host' || roleInJob === 'self';
+                const canRequesterAct = roleInJob === 'requester' || roleInJob === 'self';
 
                 return (
                   <div
                     key={job.id}
-                    className="p-6 rounded-3xl bg-white border border-gray-100 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.04)] space-y-5 transition-all hover:border-sky-200"
+                    className={`p-6 rounded-3xl bg-white border shadow-[0_4px_16px_-2px_rgba(0,0,0,0.04)] space-y-5 transition-all ${isCancelled ? 'border-rose-200 opacity-85' : 'border-gray-100 hover:border-sky-200'}`}
                   >
                     {/* Job Card Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
                       <div>
-                        <div className="flex items-center space-x-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
                             {job.id}
                           </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                            {roleInJob === 'host' ? 'Host MSME' : roleInJob === 'requester' ? 'Buyer' : 'Internal'}
+                          </span>
+                          {isCancelled && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-rose-100 text-rose-800 border border-rose-200">
+                              Cancelled
+                            </span>
+                          )}
                           <span className="text-xs font-semibold text-slate-500">
                             Created: {new Date(job.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -1191,8 +1179,9 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                     <div>
                       <div className="grid grid-cols-5 gap-2 relative">
                         {STAGES.map((s, idx) => {
-                          const isCompleted = idx < currentStageIdx;
-                          const isCurrent = idx === currentStageIdx;
+                          const isFinalCompleted = currentStatus === 'Payment Released';
+                          const isCompleted = isFinalCompleted ? true : idx < currentStageIdx;
+                          const isCurrent = !isFinalCompleted && idx === currentStageIdx;
                           return (
                             <div key={s.status} className="flex flex-col items-center text-center space-y-1.5">
                               <div
@@ -1245,7 +1234,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                         </div>
                       </div>
 
-                      {escrowStatus === 'unfunded' && (
+                      {canRequesterAct && escrowStatus === 'unfunded' && !isCancelled && currentStatus !== 'Payment Released' && (
                         <button
                           onClick={() => setEscrowJob(job)}
                           className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center space-x-1.5 shrink-0"
@@ -1263,18 +1252,27 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                         {job.kwh_saved ? ` · Saved: ${job.kwh_saved} kWh` : ''}
                       </div>
 
-                      <div className="flex items-center space-x-2">
-                        {currentStatus === 'Requested' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {currentStatus === 'Requested' && canHostAct && (
                           <button
                             onClick={() => handleTransitionStatus(job.id, 'Accepted')}
                             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all cursor-pointer flex items-center space-x-1.5 shadow-xs"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Accept Shift (Host MSME)</span>
+                            <span>Accept Shift</span>
                           </button>
                         )}
 
-                        {currentStatus === 'Accepted' && (
+                        {(currentStatus === 'Requested' || currentStatus === 'Accepted') && (
+                          <button
+                            onClick={() => handleTransitionStatus(job.id, 'Cancelled')}
+                            className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-all cursor-pointer"
+                          >
+                            {currentStatus === 'Requested' && roleInJob === 'host' ? 'Reject Booking' : 'Cancel Booking'}
+                          </button>
+                        )}
+
+                        {currentStatus === 'Accepted' && canHostAct && (
                           <button
                             onClick={() => handleTransitionStatus(job.id, 'In Progress')}
                             className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition-all cursor-pointer flex items-center space-x-1.5 shadow-xs"
@@ -1284,7 +1282,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                           </button>
                         )}
 
-                        {currentStatus === 'In Progress' && (
+                        {currentStatus === 'In Progress' && canHostAct && (
                           <button
                             onClick={() => handleTransitionStatus(job.id, 'Completed')}
                             className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all cursor-pointer flex items-center space-x-1.5 shadow-xs"
@@ -1294,7 +1292,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                           </button>
                         )}
 
-                        {currentStatus === 'Completed' && escrowStatus === 'held' && (
+                        {currentStatus === 'Completed' && escrowStatus === 'held' && canRequesterAct && (
                           <button
                             onClick={() => handleReleaseEscrow(job.id)}
                             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all cursor-pointer flex items-center space-x-1.5 shadow-xs"
@@ -1304,7 +1302,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                           </button>
                         )}
 
-                        {(currentStatus === 'Completed' || currentStatus === 'Payment Released') && !job.review && (
+                        {(currentStatus === 'Completed' || currentStatus === 'Payment Released') && !job.review && canRequesterAct && (
                           <button
                             onClick={() => setReviewJob(job)}
                             className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition-all cursor-pointer flex items-center space-x-1.5 shadow-xs"
@@ -1397,7 +1395,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                 {/* Summary Card */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2 text-xs">
                   <div className="flex justify-between font-mono text-slate-500 text-[11px] pb-1 border-b border-slate-200">
-                    <span>Job ID: <strong className="text-gray-900">{createdJobData?.id || 'job-sync-01'}</strong></span>
+                    <span>Job ID: <strong className="text-gray-900">{createdJobData?.id || 'Not available'}</strong></span>
                     <span className="text-emerald-700 font-bold">✓ Active in Factory Brain</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
@@ -1469,8 +1467,29 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                   </div>
                   <div className="flex justify-between">
                     <span>Distance from Factory:</span>
-                    <span className="font-semibold text-slate-800">{selectedMachine.distanceKm} km (Peenya-Bommasandra Cluster)</span>
+                    <span className="font-semibold text-slate-800">
+                      {selectedMachine.distanceKm !== null && selectedMachine.distanceKm !== undefined
+                        ? `${selectedMachine.distanceKm} km`
+                        : 'Not available'}
+                    </span>
                   </div>
+                  {selectedMachine.availabilities && selectedMachine.availabilities.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200 space-y-1">
+                      <label className="font-bold text-slate-700 block">Reserve Availability Slot:</label>
+                      <select
+                        value={selectedSlotId}
+                        onChange={(e) => setSelectedSlotId(e.target.value)}
+                        className="w-full p-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800"
+                      >
+                        <option value="">-- Request without fixed slot --</option>
+                        {selectedMachine.availabilities.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {new Date(s.slotStart).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} – {new Date(s.slotEnd).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   {selectedMachine.udyamNumber && (
                     <div className="flex justify-between items-center pt-1 border-t border-slate-200">
                       <span>UDYAM Registration:</span>
@@ -1513,12 +1532,15 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="text-[10px] text-slate-500 block mb-1">Machine Rate (₹/hr)</label>
+                      <label className="text-[10px] text-slate-500 block mb-1">
+                        Machine Rate (₹/hr) {selectedMachine.isOwnListing === false ? '(Listing Fixed)' : ''}
+                      </label>
                       <input
                         type="number"
                         value={customHourlyRate}
+                        disabled={selectedMachine.isOwnListing === false}
                         onChange={(e) => setCustomHourlyRate(Math.max(0, Number(e.target.value)))}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-gray-900"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 font-mono text-xs font-bold text-gray-900"
                       />
                     </div>
                     <div>
@@ -1620,7 +1642,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                   </div>
 
                   <p className="text-[10px] text-slate-400 italic pt-1 border-t border-sky-100">
-                    * Uses CEA national grid emission factor (0.716 kg CO₂/kWh). Automatically synchronizes to Sustainability Advisor.
+                    * Uses CEA national grid emission factor ({gridEmissionFactor} kg CO₂/kWh). Automatically synchronizes to Sustainability Advisor.
                   </p>
                 </div>
 
@@ -1726,7 +1748,7 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
                 className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-800"
                 placeholder="company@upi"
               />
-              <span className="text-[10px] text-slate-400">Default demo VPA: demo.msme@oksbi</span>
+              <span className="text-[10px] text-slate-400">Simulated escrow only — enter a test UPI VPA.</span>
             </div>
 
             {escrowSuccessMsg && (
@@ -1882,6 +1904,297 @@ export const CapacityMarketplaceScreen: React.FC<CapacityMarketplaceScreenProps>
               </div>
             </div>
 
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 4: ADD MACHINE LISTING (SENIOR ONLY) */}
+      {showAddListingModal && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddListingModal(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <form onSubmit={handleCreateListing} className="relative w-full max-w-md bg-white border border-gray-100 rounded-3xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between pb-2 border-b border-gray-100">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-sky-700 uppercase bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                  Factory Capacity Listing
+                </span>
+                <h3 className="text-lg font-bold text-gray-900 mt-1">List Idle Machine</h3>
+              </div>
+              <button type="button" onClick={() => setShowAddListingModal(false)} className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Machine Type</label>
+                <select
+                  value={newListing.machineType}
+                  onChange={(e) => setNewListing({ ...newListing, machineType: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-slate-800"
+                >
+                  <option>CNC Turning Center</option>
+                  <option>5-Axis VMC Milling</option>
+                  <option>100T Hydraulic Forming Press</option>
+                  <option>4kW Fiber Laser Sheet Cutter</option>
+                  <option>Plastic Injection Molding</option>
+                  <option>Wire EDM Spark Erosion</option>
+                  <option>Industrial Steam Boiler</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Model / Asset Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newListing.model}
+                  onChange={(e) => setNewListing({ ...newListing, model: e.target.value })}
+                  placeholder="e.g. Ace Micromatic LT-20"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-slate-800"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Location (optional)</label>
+                <input
+                  type="text"
+                  value={newListing.location}
+                  onChange={(e) => setNewListing({ ...newListing, location: e.target.value })}
+                  placeholder="Defaults to factory location"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-slate-800"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Hourly Rate (₹/hr)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={newListing.hourlyRateInr}
+                    onChange={(e) => setNewListing({ ...newListing, hourlyRateInr: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Power Rating (kW)</label>
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    required
+                    value={newListing.powerRatingKw}
+                    onChange={(e) => setNewListing({ ...newListing, powerRatingKw: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-800"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newListing.operatorIncluded}
+                  onChange={(e) => setNewListing({ ...newListing, operatorIncluded: e.target.checked })}
+                />
+                <span>Operator included</span>
+              </label>
+              <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newListing.isPublished}
+                  onChange={(e) => setNewListing({ ...newListing, isPublished: e.target.checked })}
+                />
+                <span>Publish publicly to other factories on SUVIDHA</span>
+              </label>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button type="button" onClick={() => setShowAddListingModal(false)} className="flex-1 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" disabled={isSavingListing} className="flex-1 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs cursor-pointer">
+                {isSavingListing ? 'Saving...' : 'Save Listing'}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 5: EDIT MACHINE LISTING (SENIOR OWNER ONLY) */}
+      {editingListing && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingListing(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <form onSubmit={handleSaveEditedListing} className="relative w-full max-w-md bg-white border border-gray-100 rounded-3xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between pb-2 border-b border-gray-100">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-amber-700 uppercase bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                  Edit Listing
+                </span>
+                <h3 className="text-lg font-bold text-gray-900 mt-1">{editingListing.machineType}</h3>
+              </div>
+              <button type="button" onClick={() => setEditingListing(null)} className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Model / Asset Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editingListing.model}
+                  onChange={(e) => setEditingListing({ ...editingListing, model: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-slate-800"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Location</label>
+                <input
+                  type="text"
+                  required
+                  value={editingListing.location}
+                  onChange={(e) => setEditingListing({ ...editingListing, location: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-slate-800"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Hourly Rate (₹/hr)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={editingListing.hourlyRateInr}
+                    onChange={(e) => setEditingListing({ ...editingListing, hourlyRateInr: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Power Rating (kW)</label>
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    required
+                    value={editingListing.powerRatingKw}
+                    onChange={(e) => setEditingListing({ ...editingListing, powerRatingKw: Number(e.target.value) })}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-800"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingListing.operatorIncluded)}
+                  onChange={(e) => setEditingListing({ ...editingListing, operatorIncluded: e.target.checked })}
+                />
+                <span>Operator included</span>
+              </label>
+              <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingListing.isPublished)}
+                  onChange={(e) => setEditingListing({ ...editingListing, isPublished: e.target.checked })}
+                />
+                <span>Published to peer factories</span>
+              </label>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button type="button" onClick={() => setEditingListing(null)} className="flex-1 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" disabled={isSavingListing} className="flex-1 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs cursor-pointer">
+                {isSavingListing ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 6: AVAILABILITY SLOTS MANAGEMENT (SENIOR OWNER ONLY) */}
+      {availabilityListing && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAvailabilityListing(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative w-full max-w-md bg-white border border-gray-100 rounded-3xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between pb-2 border-b border-gray-100">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                  Availability Windows
+                </span>
+                <h3 className="text-lg font-bold text-gray-900 mt-1">{availabilityListing.model}</h3>
+              </div>
+              <button type="button" onClick={() => setAvailabilityListing(null)} className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddSlot} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Start</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={newSlotStart}
+                    onChange={(e) => setNewSlotStart(e.target.value)}
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">End</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={newSlotEnd}
+                    onChange={(e) => setNewSlotEnd(e.target.value)}
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-800"
+                  />
+                </div>
+              </div>
+              <button type="submit" disabled={isSavingSlot} className="w-full py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs cursor-pointer">
+                {isSavingSlot ? 'Adding...' : '+ Add Availability Slot'}
+              </button>
+            </form>
+
+            <div className="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-gray-100 text-xs">
+              {(!availabilityListing.availabilities || availabilityListing.availabilities.length === 0) ? (
+                <p className="text-slate-400 text-center py-3">No open availability slots yet.</p>
+              ) : (
+                availabilityListing.availabilities.map((slot: any) => (
+                  <div key={slot.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="font-mono text-[11px] text-slate-700">
+                      {new Date(slot.slotStart).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} – {new Date(slot.slotEnd).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSlot(availabilityListing.id, slot.id)}
+                      className="text-rose-600 hover:text-rose-800 font-bold text-[11px] cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>,
         document.body

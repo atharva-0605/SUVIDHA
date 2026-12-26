@@ -24,6 +24,7 @@ export interface QuizQuestion {
 
 export interface TrainingPackage {
   procedure_id: string;
+  procedure_version: number;
   procedure_task: string;
   machine_or_area: string;
   worker_name: string;
@@ -48,6 +49,8 @@ export interface TrainingPackage {
   };
   generated_at: string;
   verified_source: boolean;
+  ai_generated: boolean;
+  generation_error?: string;
 }
 
 export class TrainingGeneratorService {
@@ -56,15 +59,19 @@ export class TrainingGeneratorService {
   /**
    * Generates or returns cached training package for a verified procedure
    */
-  public async generateTraining(guide: StructuredGuide): Promise<TrainingPackage> {
-    if (this.cache.has(guide.id)) {
-      return this.cache.get(guide.id)!;
+  public async generateTraining(guide: StructuredGuide, customKey?: string): Promise<TrainingPackage> {
+    const version = guide.version || 1;
+    const cacheKey = `${guide.id}:v${version}`;
+    if (this.cache.has(cacheKey)) {
+      return this.cache.get(cacheKey)!;
     }
 
     const totalSteps = guide.steps.length;
-    let questions: QuizQuestion[] = [];
+    const questions: QuizQuestion[] = [];
+    let aiGenerated = false;
+    let generationError: string | undefined;
 
-    // Attempt Gemini Generation with Strict Schema
+    // Generate strictly grounded quiz via Gemini (no canned fabricated MCQs)
     try {
       const stepContext = guide.steps
         .map((step, idx) => `[Step ${idx + 1}]: ${step}`)
@@ -111,59 +118,60 @@ ${warningsContext}`;
           responseMimeType: 'application/json',
           temperature: 0.1,
           maxOutputTokens: 1500,
-          thinkingConfig: { thinkingBudget: 0 },
         },
       };
 
-      const gRes = await geminiService.callGeminiAPI('generateContent', body);
+      const gRes = await geminiService.callGeminiAPI('generateContent', body, customKey);
       const text = gRes?.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      if (text) {
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed.questions)) {
-          // Validate each question: MUST cite a valid step number between 1 and totalSteps!
-          for (let i = 0; i < parsed.questions.length; i++) {
-            const q = parsed.questions[i];
-            const stepNum = Number(q.source_step_number);
-            const validStep = stepNum >= 1 && stepNum <= totalSteps;
-            const validOptions = Array.isArray(q.options) && q.options.length === 4;
-            const validIndex = q.correct_option_index >= 0 && q.correct_option_index < 4;
+      if (!text) {
+        throw new Error('Gemini returned an empty training response.');
+      }
 
-            if (validStep && validOptions && validIndex) {
-              questions.push({
-                id: `q-${guide.id}-${questions.length + 1}`,
-                question: q.question,
-                options: q.options,
-                correct_option_index: q.correct_option_index,
-                source_step_number: stepNum,
-                explanation: q.explanation || `Derived from verified Step ${stepNum}`,
-                grounded_source_quote: q.grounded_source_quote || guide.steps[stepNum - 1] || '',
-              });
-            } else {
-              console.warn(`[TrainingGenerator] Rejected ungrounded question (invalid step citation ${q.source_step_number})`);
-            }
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed.questions)) {
+        for (let i = 0; i < parsed.questions.length; i++) {
+          const q = parsed.questions[i];
+          const stepNum = Number(q.source_step_number);
+          const qText = typeof q?.question === 'string' ? q.question.trim() : '';
+          const options = Array.isArray(q?.options)
+            ? q.options.map((o: any) => String(o ?? '').trim()).filter(Boolean)
+            : [];
+          const uniqueOptions = new Set(options.map((o: string) => o.toLowerCase()));
+          const correctIdx = Number(q?.correct_option_index);
+
+          const validStep = Number.isInteger(stepNum) && stepNum >= 1 && stepNum <= totalSteps;
+          const validOptions = options.length === 4 && uniqueOptions.size === 4;
+          const validIndex = Number.isInteger(correctIdx) && correctIdx >= 0 && correctIdx < 4;
+
+          if (qText && validStep && validOptions && validIndex) {
+            questions.push({
+              id: `q-${guide.id}-v${version}-${questions.length + 1}`,
+              question: qText,
+              options,
+              correct_option_index: correctIdx,
+              source_step_number: stepNum,
+              explanation: (typeof q.explanation === 'string' && q.explanation.trim()) || `Derived from verified Step ${stepNum} (v${version})`,
+              grounded_source_quote: (typeof q.grounded_source_quote === 'string' && q.grounded_source_quote.trim()) || guide.steps[stepNum - 1] || '',
+            });
+          } else {
+            console.warn(`[TrainingGenerator] Rejected ungrounded/invalid question (step=${q?.source_step_number}, opts=${options.length}, idx=${q?.correct_option_index})`);
           }
         }
       }
-    } catch (e: any) {
-      console.warn('[TrainingGenerator] Gemini training generation fallback used:', e.message);
-    }
-
-    // If Gemini produced fewer than 5 valid grounded questions, supplement with deterministic grounded questions
-    if (questions.length < 5) {
-      const fallbackQuestions = this.getGroundedFallbackQuestions(guide);
-      for (const fq of fallbackQuestions) {
-        if (questions.length >= 5) break;
-        if (!questions.some((q) => q.question === fq.question)) {
-          questions.push(fq);
-        }
+      aiGenerated = questions.length > 0;
+      if (!aiGenerated) {
+        generationError = 'AI returned no valid step-grounded quiz questions.';
       }
+    } catch (e: any) {
+      generationError = e.message || 'AI quiz generation unavailable.';
+      console.warn('[TrainingGenerator] Gemini training generation failed:', generationError);
     }
 
     // Step Checklist Card
     const checklist = guide.steps.map((s, idx) => ({
       step_number: idx + 1,
-      title: `Step ${idx + 1}: ${s.split('.')[0].slice(0, 50)}...`,
+      title: `Step ${idx + 1}: ${s.split('.')[0].slice(0, 50)}`,
       description: s,
       critical_warning: guide.warnings && guide.warnings[idx] ? guide.warnings[idx] : undefined,
     }));
@@ -183,6 +191,7 @@ ${warningsContext}`;
 
     const trainingPkg: TrainingPackage = {
       procedure_id: guide.id,
+      procedure_version: version,
       procedure_task: guide.task,
       machine_or_area: guide.machine_or_area,
       worker_name: guide.worker_name,
@@ -198,109 +207,15 @@ ${warningsContext}`;
       },
       generated_at: new Date().toISOString(),
       verified_source: true,
+      ai_generated: aiGenerated,
+      generation_error: generationError,
     };
 
-    this.cache.set(guide.id, trainingPkg);
+    // Only cache successfully AI-generated packages keyed by procedure ID + version
+    if (aiGenerated) {
+      this.cache.set(cacheKey, trainingPkg);
+    }
     return trainingPkg;
-  }
-
-  /**
-   * Deterministic Grounded Fallback Questions (Guaranteed valid step citations)
-   */
-  private getGroundedFallbackQuestions(guide: StructuredGuide): QuizQuestion[] {
-    const list: QuizQuestion[] = [];
-    const steps = guide.steps;
-    const total = steps.length;
-
-    // Q1 grounded in Step 1 (Safety interlock / Initial prep)
-    if (total >= 1) {
-      list.push({
-        id: `q-${guide.id}-fb1`,
-        question: `According to Step 1 of "${guide.task}", what must be performed before initiating work?`,
-        options: [
-          steps[0],
-          'Immediately start spindle rotation at 1500 RPM',
-          'Bypass the safety interlock and begin operation',
-          'Disconnect the factory electrical sub-station main breaker',
-        ],
-        correct_option_index: 0,
-        source_step_number: 1,
-        explanation: 'Mandatory initial safety and preparation step as codified in Step 1.',
-        grounded_source_quote: steps[0],
-      });
-    }
-
-    // Q2 grounded in Step 2 or warning
-    if (total >= 2) {
-      list.push({
-        id: `q-${guide.id}-fb2`,
-        question: `In Step 2 of the verified procedure, which instrument or cleaning action is required?`,
-        options: [
-          'Use rough emery paper on precision mating surfaces',
-          steps[1],
-          'Pour tap water over electrical servo drives',
-          'Ignore all chips and debris',
-        ],
-        correct_option_index: 1,
-        source_step_number: 2,
-        explanation: `Step 2 specifically mandates: "${steps[1]}".`,
-        grounded_source_quote: steps[1],
-      });
-    }
-
-    // Q3 grounded in Step 3
-    if (total >= 3) {
-      list.push({
-        id: `q-${guide.id}-fb3`,
-        question: `What specific inspection or mounting protocol is defined in Step 3?`,
-        options: [
-          'Hammer the components into place with a sledgehammer',
-          'Apply uncalibrated guesswork',
-          steps[2],
-          'Leave the clamp loose and run test piece',
-        ],
-        correct_option_index: 2,
-        source_step_number: 3,
-        explanation: `Step 3 establishes the exact inspection protocol: "${steps[2]}".`,
-        grounded_source_quote: steps[2],
-      });
-    }
-
-    // Q4 grounded in Step 5 or 6 (Tolerance / Calibration)
-    const stepIdx = Math.min(total - 1, 4);
-    list.push({
-      id: `q-${guide.id}-fb4`,
-      question: `What critical tolerance or operational adjustment is specified in Step ${stepIdx + 1}?`,
-      options: [
-        'Tolerances up to 5mm deflection are acceptable on this operation',
-        steps[stepIdx],
-        'Tighten all bolts simultaneously in clockwise order only',
-        'Operate without coolant at maximum feed rate',
-      ],
-      correct_option_index: 1,
-      source_step_number: stepIdx + 1,
-      explanation: `Step ${stepIdx + 1} specifies: "${steps[stepIdx]}".`,
-      grounded_source_quote: steps[stepIdx],
-    });
-
-    // Q5 grounded in final step
-    const finalStepNum = total;
-    list.push({
-      id: `q-${guide.id}-fb5`,
-      question: `Before declaring the task complete in Step ${finalStepNum}, what final verification is mandated?`,
-      options: [
-        'Leave the workshop without verification',
-        'Turn off all factory ventilation',
-        'Skip documentation and hand off immediately',
-        steps[finalStepNum - 1],
-      ],
-      correct_option_index: 3,
-      source_step_number: finalStepNum,
-      explanation: `Step ${finalStepNum} mandates final verification: "${steps[finalStepNum - 1]}".`,
-      grounded_source_quote: steps[finalStepNum - 1],
-    });
-
-    return list;
   }
 }
 

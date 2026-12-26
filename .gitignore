@@ -1,9 +1,45 @@
 # Dependencies
 node_modules/
 
-# Environment Variables & Secrets
+# Build & distribution outputs
+dist/
+backend/dist/
+frontend/dist/
+build/
+.vite/
+
+# Environment variables & secrets (keep .env.example)
 .env
+.env.*
+!.env.example
 
-#Lock files
-package-lock.json
+# Logs, caches & temporary files
+*.log
+npm-debug.log*
+.cache/
+.eslintcache
+*.tmp
+*.swp
 
+# Test & coverage outputs
+coverage/
+test-results/
+playwright-report/
+
+# Private runtime uploads
+uploads/
+backend/uploads/
+
+# Temporary Archify outputs (keep architecture.html & .archify candidate config)
+architecture.delivery.json
+*.finalize.json
+*.finalize-summary.json
+*.browser-check.json
+.archify/*/review-*/
+.archify/*/visual-check/
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

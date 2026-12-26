@@ -88,6 +88,29 @@ export function setSimulatedOffline(active: boolean): void {
 }
 
 /**
+ * Clear all cached chunks, offline queue items, and settings on logout/account change
+ */
+export async function clearOfflineCache(): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['chunks', 'offline_queue', 'settings'], 'readwrite');
+      tx.objectStore('chunks').clear();
+      tx.objectStore('offline_queue').clear();
+      tx.objectStore('settings').clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('suvidha_simulate_offline');
+      window.dispatchEvent(new CustomEvent('suvidha_queue_updated'));
+    }
+  } catch (e) {
+    console.warn('[OfflineStore] Failed to clear cache:', e);
+  }
+}
+
+/**
  * Sync verified chunks from backend into IndexedDB
  */
 export async function syncChunksToIndexedDB(chunks: GuideChunk[]): Promise<number> {

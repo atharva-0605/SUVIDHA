@@ -8,10 +8,18 @@ export interface MultilingualStep {
 
 export interface ProcedureVersion {
   version: number;
+  task?: string;
+  machine_or_area?: string;
+  purpose?: string | null;
+  prerequisites?: string[];
+  ppe_required?: string[];
   steps: string[];
   steps_multilingual?: MultilingualStep[];
   warnings: string[];
   tools_required: string[];
+  common_mistakes?: string[];
+  troubleshooting?: string[];
+  missing_info_flags?: string[];
   modified_by: string;
   modified_at: string;
   change_summary?: string;
@@ -21,11 +29,19 @@ export interface StructuredGuide {
   id: string;
   task: string;
   machine_or_area: string;
+  purpose?: string | null;
+  prerequisites?: string[];
+  ppe_required?: string[];
   steps: string[];
   steps_multilingual?: MultilingualStep[];
   warnings: string[];
   tools_required: string[];
   common_mistakes: string[];
+  troubleshooting?: string[];
+  missing_info_flags?: string[];
+  embedding_status?: 'pending' | 'indexed' | 'failed';
+  embedding_error?: string | null;
+  embedding_updated_at?: string | null;
   worker_name: string;
   worker_role?: string;
   recorded_at: string;
@@ -76,6 +92,7 @@ export interface PhotoAnalysisResult {
   machine_type_guess: string;
   safety_concerns: string[];
   is_non_industrial: boolean;
+  uncertainty_note?: string;
 }
 
 export interface PhotoTroubleshootResponse {
@@ -96,13 +113,39 @@ export interface PhotoTroubleshootResponse {
   retrievedChunksCount: number;
 }
 
+export interface MentorCitation {
+  procedure_id: string;
+  task: string;
+  machine_or_area: string;
+  version: number;
+  step_number: number;
+  worker_name: string;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  excerpt?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  summary?: string;
+  orderedSteps?: Array<{ step_number: number; text: string; procedure_id: string }>;
+  safetyWarnings?: string[];
+  missingDetails?: string[];
+  citations?: MentorCitation[];
+  responseMode?: 'gemini' | 'local_extractive_fallback' | 'guardrail_refusal';
+  retrievalMode?: 'hybrid_pgvector_fts' | 'pgvector' | 'pg_fts_only' | 'local_tfidf_fallback' | 'none';
+  relevanceLevel?: 'strong' | 'moderate' | 'weak' | 'none';
+  emptyKnowledgeBase?: boolean;
+  embeddingAvailable?: boolean;
+  fallbackReason?: string | null;
+  originalQuestion?: string;
   photoUrl?: string;
   photoAnalysis?: PhotoAnalysisResult;
+  uncertaintyNote?: string | null;
   safetyConcerns?: string[];
+  citedProcedureId?: string | null;
   citedWorker?: string | null;
   citedTask?: string | null;
   citedMachine?: string | null;
@@ -165,26 +208,37 @@ export interface SimulatorMessage {
   confidencePercent?: number;
 }
 
-export type JobStatus = 'Requested' | 'Accepted' | 'In Progress' | 'Completed' | 'Payment Released';
+export type JobStatus = 'Requested' | 'Accepted' | 'In Progress' | 'Completed' | 'Payment Released' | 'Cancelled';
+
+export interface MachineAvailabilitySlot {
+  id: string;
+  slotStart: string;
+  slotEnd: string;
+  isBooked: boolean;
+}
 
 export interface MachineListing {
   id: string;
+  isOwnListing?: boolean;
+  isPublished?: boolean;
   machineType: string;
   model: string;
   factoryName: string;
   location: string;
-  distanceKm: number;
+  distanceKm: number | null;
   availableSlot: string;
   hourlyRateInr: number;
   operatorIncluded: boolean;
   powerRatingKw: number;
   status: 'available' | 'booked';
-  matchScorePercent: number;
+  matchScorePercent: number | null;
   udyamNumber?: string;
-  avgRating?: number;
+  udyamFormatValid?: boolean;
+  avgRating?: number | null;
   totalReviews?: number;
   completedJobs?: number;
-  onTimePct?: number;
+  onTimePct?: number | null;
+  availabilities?: MachineAvailabilitySlot[];
 }
 
 export interface SustainabilityMetrics {
@@ -235,6 +289,8 @@ export interface JobRecord {
   week_label?: string;
   created_at: string;
   source: 'booking' | 'manual';
+  role_in_job?: 'requester' | 'host' | 'self';
+  machine_listing_id?: string | null;
   status?: JobStatus;
   status_history?: Array<{
     status: JobStatus;
@@ -261,7 +317,12 @@ export interface JobRecord {
 
 export interface QuoteEstimate {
   machine_type: string;
+  listing_id?: string | null;
+  listing_model?: string | null;
+  rate_source?: 'listing' | 'benchmark';
   booked_hours: number;
+  hourly_rate_inr?: number;
+  tariff_per_kwh?: number;
   raw_material?: string;
   quantity?: number;
   urgency: 'standard' | 'rush' | 'emergency';
@@ -334,6 +395,64 @@ export interface SoundAnomalyResult {
   diagnosed_at: string;
 }
 
+export interface AcousticFeatures {
+  rms_energy: number;
+  spectral_centroid: number;
+  dominant_frequency_peaks: number[];
+  zero_crossing_rate: number;
+  band_energies: number[];
+}
+
+export interface AcousticBaseline {
+  id: string;
+  machine_id: string;
+  machine_type: string;
+  features: AcousticFeatures;
+  created_at: string;
+  notes: string | null;
+}
+
+export interface SoundRelatedProcedure {
+  procedure_id: string;
+  guide_id: string;
+  version: number;
+  task: string;
+  machine_or_area: string;
+  worker_name: string;
+  step_number: number;
+  step_text: string;
+  relevance_level: 'strong' | 'moderate' | 'weak';
+  confidence_percent: number;
+}
+
+export interface SoundInspectionRecord {
+  id: string;
+  machine_id: string;
+  machine_type: string;
+  timestamp: string;
+  features: AcousticFeatures;
+  baseline_features: AcousticFeatures;
+  health_score: number;
+  status: 'Normal' | 'Watch' | 'Anomaly';
+  deviation_pct: number;
+  ai_analysis_status?: 'gemini' | 'unavailable' | 'not_required';
+  possible_causes: string[];
+  suggested_checks: string[];
+  disclaimer: string;
+  related_procedures: SoundRelatedProcedure[];
+}
+
+export interface SoundDiagnoseResponse {
+  success: boolean;
+  fault_confirmation: 'unconfirmed_acoustic_indicator';
+  baseline_source: 'request' | 'persisted';
+  baseline_id: string | null;
+  ai_analysis_status: 'gemini' | 'unavailable' | 'not_required';
+  ai_error: string | null;
+  retrieval_mode: string;
+  inspection: SoundInspectionRecord;
+}
+
 export interface JobsSummary {
   totals: {
     totalJobs: number;
@@ -370,11 +489,12 @@ export interface MachineRateInfo {
 }
 
 export interface CBAMStatus {
-  isExposed: boolean;
-  status: 'possible' | 'exempt';
+  configured?: boolean;
+  isExposed: boolean | null;
+  status: 'possible' | 'outside_indicative_scope' | 'exempt' | 'unconfigured';
   badge: string;
-  sector: string;
-  exports_to_eu: boolean;
+  sector: string | null;
+  exports_to_eu: boolean | null;
   disclaimer: string;
   buyerRequirementsSummary: string;
   dataBuyersWillRequest: string[];
@@ -382,6 +502,8 @@ export interface CBAMStatus {
     id: string;
     title: string;
     description: string;
+    capabilityImplemented?: boolean;
+    recordAvailable?: boolean;
     captured: boolean;
   }>;
   coveredSectors: string[];
@@ -430,12 +552,15 @@ export interface MatchedScheme extends Scheme {
 
 export interface SchemeMatchResult {
   factoryName: string;
+  profileConfigured?: boolean;
   totalSchemesEvaluated: number;
   eligibleSchemesCount: number;
   matchedSchemes: MatchedScheme[];
   lockedSchemes: MatchedScheme[];
   missingEligibilityHints: string[];
   verifiedDisclaimer: string;
+  aiMode?: 'gemini' | 'rule-based';
+  aiFallbackReason?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -530,6 +655,7 @@ export interface BilingualSOPCard {
 
 export interface TrainingPackage {
   procedure_id: string;
+  procedure_version?: number;
   procedure_task: string;
   machine_or_area: string;
   worker_name: string;
@@ -539,20 +665,39 @@ export interface TrainingPackage {
   bilingual_sop: BilingualSOPCard;
   generated_at: string;
   verified_source: boolean;
+  ai_generated?: boolean;
+  generation_error?: string;
+}
+
+export interface TrainingAttemptRecord {
+  id: string;
+  procedure_id: string;
+  procedure_version: number;
+  user_id?: string | null;
+  score_pct: number;
+  correct_count: number;
+  total_questions: number;
+  passed: boolean;
+  completed_at: string;
 }
 
 export interface QuizSubmissionResult {
-  score: number;
-  correctCount: number;
-  totalQuestions: number;
+  attempt_id?: string;
+  procedure_version?: number;
+  score_pct: number;
+  correct_count: number;
+  total_questions: number;
+  passing_threshold_pct: number;
   passed: boolean;
   results: Array<{
     question_id: string;
-    submitted_index: number;
-    correct_index: number;
+    question: string;
+    selected_index: number;
+    correct_option_index: number;
     is_correct: boolean;
     source_step_number: number;
     explanation: string;
+    grounded_source_quote?: string;
   }>;
 }
 

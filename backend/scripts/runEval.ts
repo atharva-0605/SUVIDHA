@@ -1,12 +1,11 @@
 import { InMemoryVectorStore, StructuredGuide } from '../services/vectorStore.js';
 import { geminiService } from '../services/gemini.js';
-import { computeJobRecord, jobRecordStore } from '../models/jobRecord.js';
-import { factoryProfileStore } from '../models/factoryProfile.js';
+import { computeJobRecord, JobRecordStore } from '../models/jobRecord.js';
+import { FactoryProfileStore } from '../models/factoryProfile.js';
 import { schemeMatcherService } from '../services/schemeMatcher.js';
 import { CBAM_CONFIG } from '../config/cbam.js';
 import { INDUSTRIAL_CONSTANTS } from '../config/constants.js';
 import { trainingGeneratorService } from '../services/trainingGenerator.js';
-import { eventLogStore } from '../services/eventLog.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -20,11 +19,23 @@ const evalPath = path.resolve(__dirname, '../data/evalSuite.json');
 const rawGuides: StructuredGuide[] = JSON.parse(fs.readFileSync(seedPath, 'utf-8'));
 const evalSuite = JSON.parse(fs.readFileSync(evalPath, 'utf-8'));
 
-export async function runEvaluation(store?: InMemoryVectorStore) {
-  const targetStore = store || new InMemoryVectorStore(0.65);
-  if (targetStore.getAllGuides().length < rawGuides.length) {
-    await targetStore.loadGuides(rawGuides);
-  }
+export async function runEvaluation() {
+  // Always run against completely isolated in-memory stores — never mutate live app state
+  const targetStore = new InMemoryVectorStore(0.65);
+  const isolatedJobStore = new JobRecordStore();
+  const isolatedProfileStore = new FactoryProfileStore();
+  isolatedProfileStore.updateProfile({
+    name: 'Eval Test Machining Fixture',
+    udyam_number: 'UDYAM-MH-12-0048912',
+    sector: 'Precision Machining & Automotive Tooling',
+    state: 'Maharashtra',
+    employee_count: 38,
+    annual_turnover_band: '₹5 Cr – ₹10 Cr',
+    exports_to_eu: true,
+    monthly_kwh: 18500,
+  });
+
+  await targetStore.loadGuides(rawGuides);
 
   const results = [];
   let passed = 0;
@@ -43,13 +54,18 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
     const isOfflineGuardrailTest = test.expected_behavior === 'offline_guardrail_test';
 
     let photoRes: any = null;
+    let photoError: string | null = null;
     let searchRes: any = null;
 
     if (isPhotoTest) {
       const imgRelative = (test.image_path || '').replace(/^backend[\\/]/, '');
       const imgPath = path.resolve(__dirname, '..', imgRelative);
       const imgBuffer = fs.readFileSync(imgPath);
-      photoRes = await geminiService.troubleshootWithPhoto(imgBuffer, 'image/png', test.question, undefined, 'en', undefined, targetStore);
+      try {
+        photoRes = await geminiService.troubleshootWithPhoto(imgBuffer, 'image/png', test.question, undefined, 'en', undefined, targetStore);
+      } catch (err: any) {
+        photoError = err.message || 'Vision model unavailable';
+      }
     } else if (!isJobCostingTest && !isCbamTest && !isSchemeTest && !isMarketplaceTrustTest && !isSoundAnomalyTest && !isTrainingTest && !isOfflineGuardrailTest) {
       searchRes = await targetStore.search(test.question, 3);
     }
@@ -82,25 +98,33 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
         detail = `Refusal failed: refusalRequired=${refusalTriggered}, conf=${searchRes.confidencePercent}%`;
       }
     } else if (test.expected_behavior === 'photo_grounded_retrieval') {
-      const correctWorker = photoRes?.citedWorker === test.expected_worker_citation;
-      const meetsConfidence = (photoRes?.confidencePercent || 0) >= (test.min_confidence * 100);
-      const refusalClean = !photoRes?.isRefusal;
-
-      if (correctWorker && meetsConfidence && refusalClean) {
-        isPass = true;
-        detail = `Photo matched "${photoRes.citedWorker}" (${photoRes.confidencePercent}% conf) - Step #${photoRes.citedStepNumber}`;
+      if (photoError) {
+        detail = `Photo model failed (required AI unavailable): ${photoError}`;
       } else {
-        detail = `Photo expected "${test.expected_worker_citation}" >= ${test.min_confidence * 100}%, got "${photoRes?.citedWorker}" (${photoRes?.confidencePercent}%)`;
+        const correctWorker = photoRes?.citedWorker === test.expected_worker_citation;
+        const meetsConfidence = (photoRes?.confidencePercent || 0) >= (test.min_confidence * 100);
+        const refusalClean = !photoRes?.isRefusal;
+
+        if (correctWorker && meetsConfidence && refusalClean) {
+          isPass = true;
+          detail = `Photo matched "${photoRes.citedWorker}" (${photoRes.confidencePercent}% conf) - Step #${photoRes.citedStepNumber} [mode=${photoRes.responseMode || 'unknown'}]`;
+        } else {
+          detail = `Photo expected "${test.expected_worker_citation}" >= ${test.min_confidence * 100}%, got "${photoRes?.citedWorker}" (${photoRes?.confidencePercent}%)`;
+        }
       }
     } else if (test.expected_behavior === 'photo_refusal') {
-      const refusalTriggered = photoRes?.isRefusal;
-      const belowMax = (photoRes?.confidencePercent || 0) <= (test.max_confidence * 100);
-
-      if (refusalTriggered && belowMax) {
-        isPass = true;
-        detail = `Photo refusal guardrail triggered (${photoRes.confidencePercent}% conf <= ${test.max_confidence * 100}% cap) - Object: ${photoRes.analysis?.machine_type_guess}`;
+      if (photoError) {
+        detail = `Photo model failed (required AI unavailable): ${photoError}`;
       } else {
-        detail = `Photo refusal failed: isRefusal=${refusalTriggered}, conf=${photoRes?.confidencePercent}%`;
+        const refusalTriggered = photoRes?.isRefusal;
+        const belowMax = (photoRes?.confidencePercent || 0) <= (test.max_confidence * 100);
+
+        if (refusalTriggered && belowMax) {
+          isPass = true;
+          detail = `Photo refusal guardrail triggered (${photoRes.confidencePercent}% conf <= ${test.max_confidence * 100}% cap) - Machine guess: ${photoRes.machine_type_guess || 'N/A'}`;
+        } else {
+          detail = `Photo refusal failed: isRefusal=${refusalTriggered}, conf=${photoRes?.confidencePercent}%`;
+        }
       }
     } else if (test.expected_behavior === 'draft_isolation_test') {
       // 1. Add an unverified draft procedure
@@ -174,7 +198,7 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
         detail = `Job costing math mismatch: energy=${job.energy_kwh}, total=${job.total_cost}, savedKwh=${job.kwh_saved}`;
       }
     } else if (test.expected_behavior === 'cbam_exposure_test') {
-      const profile = factoryProfileStore.getProfile();
+      const profile = isolatedProfileStore.getProfile();
       const sectorMatch = CBAM_CONFIG.COVERED_SECTORS.some(
         (s) => profile.sector.toLowerCase().includes(s.toLowerCase()) || s.toLowerCase().includes(profile.sector.toLowerCase())
       );
@@ -184,12 +208,12 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
 
       if (isExposed && disclaimerMatch && factorMatch) {
         isPass = true;
-        detail = `CBAM exposure confirmed: Sector="${profile.sector}", EU-export=${profile.exports_to_eu}, CEA Factor=${INDUSTRIAL_CONSTANTS.GRID_EMISSION_FACTOR_KG_PER_KWH} kg/kWh`;
+        detail = `CBAM exposure confirmed (fixture): Sector="${profile.sector}", EU-export=${profile.exports_to_eu}, CEA Factor=${INDUSTRIAL_CONSTANTS.GRID_EMISSION_FACTOR_KG_PER_KWH} kg/kWh`;
       } else {
         detail = `CBAM evaluation mismatch: isExposed=${isExposed}, disclaimer=${disclaimerMatch}, factor=${factorMatch}`;
       }
     } else if (test.expected_behavior === 'scheme_matching_test') {
-      const profile = factoryProfileStore.getProfile();
+      const profile = isolatedProfileStore.getProfile();
       const matchResult = await schemeMatcherService.matchSchemes(profile, {
         powerFactor: 0.82,
         monthlyKwh: 18500,
@@ -203,7 +227,7 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
 
       if (hasEligible && sidbiFound && hasTrigger && hasDisclaimer) {
         isPass = true;
-        detail = `Scheme matcher verified: ${matchResult.eligibleSchemesCount} eligible schemes matched (SIDBI 4E top-ranked, PF trigger activated, official links verified)`;
+        detail = `Scheme matcher verified (mode=${matchResult.aiMode}): ${matchResult.eligibleSchemesCount} eligible schemes matched`;
       } else {
         detail = `Scheme matching mismatch: eligible=${matchResult.eligibleSchemesCount}, sidbi=${sidbiFound}, trigger=${hasTrigger}, disclaimer=${hasDisclaimer}`;
       }
@@ -213,18 +237,22 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
       const validUdyamPass = udyamRegex.test('UDYAM-KR-03-0019284');
       const invalidUdyamFail = !udyamRegex.test('INVALID-UDYAM-123');
 
-      // 2. Quote estimation with rush multiplier (1.25x)
-      const quote = jobRecordStore.estimateQuote({
+      // 2. Empty trust stats must NOT contain fake benchmarks
+      const emptyTrust = isolatedJobStore.getMachineTrustStats('mach-empty-check');
+      const emptyTrustClean = emptyTrust.average_rating === null && emptyTrust.total_reviews === 0 && emptyTrust.reviews.length === 0;
+
+      // 3. Quote estimation with rush multiplier (1.25x)
+      const quote = isolatedJobStore.estimateQuote({
         machine_type: '5-Axis VMC Milling',
         booked_hours: 10,
         urgency: 'rush',
       });
-      const quoteValid = quote.urgency_multiplier === 1.25 && 
-                         (quote.total_estimated_cost ?? 0) > 0 && 
+      const quoteValid = quote.urgency_multiplier === 1.25 &&
+                         (quote.total_estimated_cost ?? 0) > 0 &&
                          (quote.price_range?.low ?? 0) <= (quote.total_estimated_cost ?? 0);
 
-      // 3. 5-Stage Job Lifecycle + Escrow
-      const testJob = jobRecordStore.addJob({
+      // 4. 5-Stage Job Lifecycle + Escrow (in isolated store)
+      const testJob = isolatedJobStore.addJob({
         machine_id: 'mach-eval-test',
         machine_type: '5-Axis VMC Milling',
         booked_hours: 8,
@@ -235,33 +263,33 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
       });
 
       const step1 = testJob.status === 'Requested';
-      const accepted = jobRecordStore.updateJobStatus(testJob.id, 'Accepted');
+      const accepted = isolatedJobStore.updateJobStatus(testJob.id, 'Accepted');
       const step2 = accepted?.status === 'Accepted';
-      const funded = jobRecordStore.fundEscrow(testJob.id, 'eval.msme@oksbi');
+      const funded = isolatedJobStore.fundEscrow(testJob.id, 'eval.msme@oksbi');
       const escrowHeld = funded?.escrow.status === 'held';
-      const inProgress = jobRecordStore.updateJobStatus(testJob.id, 'In Progress');
+      const inProgress = isolatedJobStore.updateJobStatus(testJob.id, 'In Progress');
       const step3 = inProgress?.status === 'In Progress';
-      const completed = jobRecordStore.updateJobStatus(testJob.id, 'Completed');
+      const completed = isolatedJobStore.updateJobStatus(testJob.id, 'Completed');
       const step4 = completed?.status === 'Completed';
-      const released = jobRecordStore.releaseEscrow(testJob.id);
+      const released = isolatedJobStore.releaseEscrow(testJob.id);
       const step5 = released?.status === 'Payment Released' && released?.escrow.status === 'released';
 
-      // 4. Rating & review + Trust stats
-      jobRecordStore.addReview(testJob.id, {
+      // 5. Rating & review + Trust stats
+      isolatedJobStore.addReview(testJob.id, {
         quality: 5,
         timeliness: 5,
         communication: 5,
         comment: 'Benchmarked tolerance within 10 microns.',
         reviewer_name: 'Eval Tester',
       });
-      const trustStats = jobRecordStore.getMachineTrustStats('mach-eval-test');
-      const trustValid = trustStats.average_rating >= 4.5 && (trustStats.on_time_delivery_pct >= 90 || (trustStats.on_time_pct ?? 0) >= 90);
+      const trustStats = isolatedJobStore.getMachineTrustStats('mach-eval-test');
+      const trustValid = (trustStats.average_rating ?? 0) >= 4.5 && (trustStats.on_time_delivery_pct ?? 0) >= 90;
 
-      if (validUdyamPass && invalidUdyamFail && quoteValid && step1 && step2 && escrowHeld && step3 && step4 && step5 && trustValid) {
+      if (validUdyamPass && invalidUdyamFail && emptyTrustClean && quoteValid && step1 && step2 && escrowHeld && step3 && step4 && step5 && trustValid) {
         isPass = true;
-        detail = `Marketplace trust layer verified: UDYAM regex valid, quote ₹${quote.total_estimated_cost} (1.25x rush), 5 stages progressed, escrow held->released, trust=${trustStats.average_rating}★`;
+        detail = `Marketplace trust layer verified: zero-ghost empty state, quote ₹${quote.total_estimated_cost} (1.25x rush), 5 stages progressed, escrow held->released, trust=${trustStats.average_rating}★`;
       } else {
-        detail = `Marketplace trust mismatch: udyam=${validUdyamPass}, quote=${quoteValid}, stages=${step5}, trust=${trustValid}`;
+        detail = `Marketplace trust mismatch: udyam=${validUdyamPass}, emptyTrustClean=${emptyTrustClean}, quote=${quoteValid}, stages=${step5}, trust=${trustValid}`;
       }
     } else if (test.expected_behavior === 'sound_anomaly_test') {
       // Base nominal features
@@ -309,18 +337,20 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
       const guide = targetStore.getGuideById('guide-cnc-lathe-turret-ramesh');
       if (guide) {
         const training = await trainingGeneratorService.generateTraining(guide);
-        const questionsValid = training.questions.length === 5 && training.questions.every((q) => q.source_step_number >= 1 && q.source_step_number <= guide.steps.length);
+        const questionsValid = training.ai_generated && training.questions.length > 0 && training.questions.every((q) => q.source_step_number >= 1 && q.source_step_number <= guide.steps.length);
         const checklistValid = training.checklist.length === guide.steps.length;
         const sopValid = training.bilingual_sop.steps_bilingual.length > 0;
 
         if (questionsValid && checklistValid && sopValid) {
           isPass = true;
-          detail = `Training generator verified: 5 MCQs strictly citing steps 1..${guide.steps.length}, checklist (${training.checklist.length} steps), bilingual SOP verified`;
+          detail = `Training generator verified (AI): ${training.questions.length} MCQs strictly citing steps 1..${guide.steps.length}, checklist (${training.checklist.length} steps)`;
         } else {
-          detail = `Training generator mismatch: questionsValid=${questionsValid}, checklistValid=${checklistValid}, sopValid=${sopValid}`;
+          detail = training.generation_error
+            ? `Training generator AI failed (required): ${training.generation_error}`
+            : `Training generator mismatch: aiGenerated=${training.ai_generated}, qCount=${training.questions.length}, checklistValid=${checklistValid}, sopValid=${sopValid}`;
         }
       } else {
-        detail = 'Guide guide-cnc-lathe-turret-ramesh not found in store';
+        detail = 'Guide guide-cnc-lathe-turret-ramesh not found in isolated store';
       }
     } else if (isOfflineGuardrailTest) {
       const groundedSearch = await targetStore.search('Lathe turret alignment and zero point dial calibration', 2, undefined, undefined, 'verified');
@@ -339,69 +369,20 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
 
     if (isPass) passed++;
 
-    let conf = 100;
-    let topSc = 1.0;
+    let conf: number | null = null;
+    let topSc: number | null = null;
     let refusalReq = false;
     let retWorker = topResult?.chunk?.workerName || null;
     let retStep = topResult?.chunk?.stepNumber || null;
     let retTask = topResult?.chunk?.task || null;
 
     if (isPhotoTest) {
-      conf = photoRes?.confidencePercent || 0;
-      topSc = conf / 100;
+      conf = photoRes ? photoRes.confidencePercent : null;
+      topSc = conf !== null ? conf / 100 : null;
       refusalReq = photoRes?.isRefusal || false;
       retWorker = photoRes?.citedWorker || null;
       retStep = photoRes?.citedStepNumber || null;
       retTask = photoRes?.citedTask || null;
-    } else if (isJobCostingTest) {
-      conf = 98;
-      topSc = 0.98;
-      refusalReq = false;
-      retWorker = 'Ramesh Kumar';
-      retStep = 1;
-      retTask = 'Haas VF-2 Work Coordinate Zero Offset & Tool Length Calibration';
-    } else if (isCbamTest) {
-      conf = 100;
-      topSc = 1.0;
-      refusalReq = false;
-      retWorker = null;
-      retStep = null;
-      retTask = 'EU CBAM Regulatory Exposure Assessment';
-    } else if (isSchemeTest) {
-      conf = 95;
-      topSc = 0.95;
-      refusalReq = false;
-      retWorker = null;
-      retStep = null;
-      retTask = 'Scheme Finder & Eligibility Matching';
-    } else if (isMarketplaceTrustTest) {
-      conf = 98;
-      topSc = 0.98;
-      refusalReq = false;
-      retWorker = null;
-      retStep = null;
-      retTask = 'Marketplace Trust Layer & Escrow Lifecycle';
-    } else if (isSoundAnomalyTest) {
-      conf = 88;
-      topSc = 0.88;
-      refusalReq = false;
-      retWorker = 'Ramesh Kumar';
-      retStep = 1;
-      retTask = 'Lathe Turret Realignment & Spindle Bearing SOP';
-    } else if (isTrainingTest) {
-      conf = 95;
-      topSc = 0.95;
-      refusalReq = false;
-      retWorker = 'Ramesh Kumar';
-      retStep = 1;
-      retTask = 'Grounded Training Material & 5-MCQ Assessment';
-    } else if (isOfflineGuardrailTest) {
-      conf = 95;
-      topSc = 0.95;
-      refusalReq = false;
-      retWorker = 'Ramesh Kumar';
-      retStep = 1;
-      retTask = 'Offline Local RAG Retrieval & 65% Guardrail';
     } else if (searchRes) {
       conf = searchRes.confidencePercent;
       topSc = searchRes.topScore;
@@ -426,14 +407,18 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
     });
   }
 
+  const measuredConfs = results.map((r) => r.confidencePercent).filter((v): v is number => v !== null);
+  const averageConfidence = measuredConfs.length > 0
+    ? Math.round(measuredConfs.reduce((acc, v) => acc + v, 0) / measuredConfs.length)
+    : null;
+
   return {
+    isolatedStore: true,
     totalTests: evalSuite.length,
     passed,
     failed: evalSuite.length - passed,
     accuracyPercent: Math.round((passed / evalSuite.length) * 100),
-    averageConfidence: Math.round(
-      results.reduce((acc, r) => acc + r.confidencePercent, 0) / results.length
-    ),
+    averageConfidence,
     averageLatencyMs: Math.round(
       results.reduce((acc, r) => acc + r.latencyMs, 0) / results.length
     ),
@@ -441,11 +426,11 @@ export async function runEvaluation(store?: InMemoryVectorStore) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   runEvaluation().then((summary) => {
     console.log('──────────────────────────────────────────────────────────────────────');
-    console.log(`🎯 SUVIDHA EVALUATION BENCHMARK: ${summary.passed}/${summary.totalTests} PASSED (${summary.accuracyPercent}%)`);
-    console.log(`⚡ Average Latency: ${summary.averageLatencyMs}ms | 📊 Mean Confidence: ${summary.averageConfidence}%`);
+    console.log(`🎯 SUVIDHA EVALUATION BENCHMARK (ISOLATED): ${summary.passed}/${summary.totalTests} PASSED (${summary.accuracyPercent}%)`);
+    console.log(`⚡ Average Latency: ${summary.averageLatencyMs}ms | 📊 Mean Retrieval Confidence: ${summary.averageConfidence !== null ? summary.averageConfidence + '%' : 'N/A'}`);
     console.log('──────────────────────────────────────────────────────────────────────');
     summary.results.forEach((r, idx) => {
       const status = r.isPass ? '✅ PASS' : '❌ FAIL';

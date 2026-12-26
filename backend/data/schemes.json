@@ -25,8 +25,8 @@
       "Audited financial balance sheets for past two fiscal years"
     ],
     "official_url": "https://www.sidbi.in/en/products/direct-loans/4e-scheme",
-    "last_verified_date": "2026-08-15",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   },
   {
     "id": "scheme-msme-zed",
@@ -51,8 +51,8 @@
       "Shop-floor safety and emergency protocol documentation"
     ],
     "official_url": "https://zed.msme.gov.in/",
-    "last_verified_date": "2026-08-20",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   },
   {
     "id": "scheme-bee-pat",
@@ -79,8 +79,8 @@
       "Substation single-line diagram and energy sub-metering logs"
     ],
     "official_url": "https://beeindia.gov.in/en/programmes/perform-achieve-and-trade-pat",
-    "last_verified_date": "2026-07-30",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   },
   {
     "id": "scheme-cgtmse",
@@ -105,8 +105,8 @@
       "Projected cash flows and debt service coverage ratio (DSCR)"
     ],
     "official_url": "https://www.cgtmse.in/",
-    "last_verified_date": "2026-09-01",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   },
   {
     "id": "scheme-tequp",
@@ -133,8 +133,8 @@
       "Copy of international quality management system certification"
     ],
     "official_url": "https://msme.gov.in/technology-and-quality-upgradation-support-msmes",
-    "last_verified_date": "2026-08-10",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   },
   {
     "id": "scheme-cluster-energy-audit",
@@ -160,7 +160,7 @@
       "Nomination of plant technical coordinator"
     ],
     "official_url": "https://beeindia.gov.in/en/programmes/energy-efficiency-msme",
-    "last_verified_date": "2026-08-25",
-    "verification_note": "Verify details on the official site before applying."
+    "last_verified_date": "Verify on official portal",
+    "verification_note": "Indicative reference only. Confirm current eligibility criteria, terms, and rates directly on the official portal."
   }
 ]

@@ -17,10 +17,18 @@ export interface MultilingualStep {
 
 export interface ProcedureVersion {
   version: number;
+  task?: string;
+  machine_or_area?: string;
+  purpose?: string | null;
+  prerequisites?: string[];
+  ppe_required?: string[];
   steps: string[];
   steps_multilingual?: MultilingualStep[];
   warnings: string[];
   tools_required: string[];
+  common_mistakes?: string[];
+  troubleshooting?: string[];
+  missing_info_flags?: string[];
   modified_by: string;
   modified_at: string;
   change_summary?: string;
@@ -30,6 +38,9 @@ export interface StructuredGuide {
   id: string;
   task: string;
   machine_or_area: string;
+  purpose?: string | null;
+  prerequisites?: string[];
+  ppe_required?: string[];
   steps: string[];
   steps_multilingual?: MultilingualStep[];
   warnings: string[];
@@ -37,6 +48,11 @@ export interface StructuredGuide {
   tools_required: string[];
   tools_multilingual?: { original: string; en: string }[];
   common_mistakes: string[];
+  troubleshooting?: string[];
+  missing_info_flags?: string[];
+  embedding_status?: 'pending' | 'indexed' | 'failed';
+  embedding_error?: string | null;
+  embedding_updated_at?: string | null;
   worker_name: string;
   worker_role?: string;
   recorded_at: string;
@@ -83,16 +99,28 @@ export interface GuideChunk {
   warnings: string[];
   toolsRequired: string[];
   commonMistakes: string[];
+  ppeRequired?: string[];
+  prerequisites?: string[];
+  troubleshooting?: string[];
+  missingInfoFlags?: string[];
+  purpose?: string | null;
   recordedAt: string;
   vector: number[];
   searchableContent: string;
 }
+
+export type RelevanceLevel = 'strong' | 'moderate' | 'weak' | 'none';
 
 export interface SearchResult {
   chunk: GuideChunk;
   score: number;
   confidencePercent: number;
   isGrounded: boolean;
+  semanticScore?: number;
+  keywordScore?: number;
+  rrfScore?: number;
+  exactIdMatch?: boolean;
+  relevanceLevel?: RelevanceLevel;
 }
 
 export interface SearchResponse {
@@ -102,8 +130,13 @@ export interface SearchResponse {
   threshold: number;
   refusalRequired: boolean;
   refusalReason?: string;
+  relevanceLevel?: RelevanceLevel;
+  emptyKnowledgeBase?: boolean;
+  embeddingAvailable?: boolean;
+  ambiguousMatch?: boolean;
   results: SearchResult[];
   topCitation?: {
+    procedureId?: string;
     workerName: string;
     task: string;
     machineOrArea: string;
@@ -268,6 +301,11 @@ export class InMemoryVectorStore {
         warnings: guide.warnings,
         toolsRequired: guide.tools_required,
         commonMistakes: guide.common_mistakes,
+        ppeRequired: guide.ppe_required || [],
+        prerequisites: guide.prerequisites || [],
+        troubleshooting: guide.troubleshooting || [],
+        missingInfoFlags: guide.missing_info_flags || [],
+        purpose: guide.purpose || null,
         recordedAt: guide.recorded_at,
         vector,
         searchableContent,
@@ -355,6 +393,11 @@ export class InMemoryVectorStore {
           warnings: guide.warnings,
           toolsRequired: guide.tools_required,
           commonMistakes: guide.common_mistakes,
+          ppeRequired: guide.ppe_required || [],
+          prerequisites: guide.prerequisites || [],
+          troubleshooting: guide.troubleshooting || [],
+          missingInfoFlags: guide.missing_info_flags || [],
+          purpose: guide.purpose || null,
           recordedAt: guide.recorded_at,
           vector,
           searchableContent,

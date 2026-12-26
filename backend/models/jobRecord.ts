@@ -119,16 +119,17 @@ export interface QuoteEstimate {
 
 export interface MachineTrustStats {
   machine_id: string;
-  average_rating: number;
+  average_rating: number | null;
   total_reviews: number;
-  review_count?: number;
+  review_count: number;
   jobs_completed_count: number;
-  completed_jobs?: number;
-  on_time_delivery_pct: number;
-  on_time_pct?: number;
-  quality_avg: number;
-  timeliness_avg: number;
-  communication_avg: number;
+  completed_jobs: number;
+  on_time_delivery_pct: number | null;
+  on_time_pct: number | null;
+  quality_avg: number | null;
+  timeliness_avg: number | null;
+  communication_avg: number | null;
+  has_reviews: boolean;
   reviews: JobReview[];
 }
 
@@ -160,6 +161,14 @@ export interface JobsSummary {
     costSavedInr: number;
   }>;
   recentJobs: JobRecord[];
+}
+
+function getIsoWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
 
 /**
@@ -211,7 +220,7 @@ export function computeJobRecord(input: JobRecordInput): JobRecord {
     efficiency_savings_pct,
     kwh_saved,
     cost_saved_inr,
-    week_label: input.week_label || 'Week 36',
+    week_label: input.week_label || `Week ${getIsoWeekNumber(new Date(createdAt))}`,
     status: initialStatus,
     status_history: [
       {
@@ -226,7 +235,7 @@ export function computeJobRecord(input: JobRecordInput): JobRecord {
       funded_at: initialStatus === 'Payment Released' ? createdAt : undefined,
       released_at: initialStatus === 'Payment Released' ? createdAt : undefined,
     },
-    customer_name: input.customer_name || 'Apex Precision Tooling',
+    customer_name: input.customer_name?.trim() || undefined,
     created_at: createdAt,
     source: input.source || 'booking',
   };
@@ -272,12 +281,14 @@ export class JobRecordStore {
     return job;
   }
 
-  public fundEscrow(id: string, upiVpa: string = 'demo.msme@oksbi'): JobRecord | undefined {
+  public fundEscrow(id: string, upiVpa?: string): JobRecord | undefined {
     const job = this.jobs.find((j) => j.id === id);
     if (!job) return undefined;
 
     job.escrow.status = 'held';
-    job.escrow.upi_vpa = upiVpa;
+    if (upiVpa && upiVpa.trim()) {
+      job.escrow.upi_vpa = upiVpa.trim();
+    }
     job.escrow.funded_at = new Date().toISOString();
 
     if (job.status === 'Requested') {
@@ -331,8 +342,8 @@ export class JobRecordStore {
       quality: q,
       timeliness: t,
       communication: c,
-      comment: reviewInput.comment || 'Smooth high-precision machine run with verified tolerances.',
-      reviewer_name: reviewInput.reviewer_name || job.customer_name || 'Plant Manager',
+      comment: reviewInput.comment?.trim() || '',
+      reviewer_name: reviewInput.reviewer_name?.trim() || job.customer_name || undefined,
       created_at: new Date().toISOString(),
     };
 
@@ -358,37 +369,22 @@ export class JobRecordStore {
     const reviewCount = reviews.length;
     const completedCount = machineJobs.filter((j) => j.status === 'Completed' || j.status === 'Payment Released').length;
 
-    // Default benchmarks if no reviews yet
+    // Return truthful empty stats when no reviews exist (zero fabricated benchmarks)
     if (reviewCount === 0) {
       return {
         machine_id: machineId,
-        average_rating: 4.8,
-        total_reviews: 14,
-        jobs_completed_count: Math.max(12, completedCount),
-        on_time_delivery_pct: 96,
-        quality_avg: 4.8,
-        timeliness_avg: 4.9,
-        communication_avg: 4.7,
-        reviews: [
-          {
-            rating: 4.9,
-            quality: 5,
-            timeliness: 5,
-            communication: 5,
-            comment: 'Flawless surface finish under Ra 0.8 with zero dimensional drift.',
-            reviewer_name: 'Precision Engineering Ltd',
-            created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
-          },
-          {
-            rating: 4.7,
-            quality: 5,
-            timeliness: 4,
-            communication: 5,
-            comment: 'On-time delivery and clean operator handoff documentation.',
-            reviewer_name: 'Kaveri Automotive Components',
-            created_at: new Date(Date.now() - 7 * 86400000).toISOString(),
-          },
-        ],
+        average_rating: null,
+        total_reviews: 0,
+        review_count: 0,
+        jobs_completed_count: completedCount,
+        completed_jobs: completedCount,
+        on_time_delivery_pct: null,
+        on_time_pct: null,
+        quality_avg: null,
+        timeliness_avg: null,
+        communication_avg: null,
+        has_reviews: false,
+        reviews: [],
       };
     }
 
@@ -410,6 +406,7 @@ export class JobRecordStore {
       quality_avg,
       timeliness_avg,
       communication_avg,
+      has_reviews: true,
       reviews,
     };
   }
@@ -505,17 +502,16 @@ export class JobRecordStore {
 
   public getSummary(): JobsSummary {
     const aggregates = this.getAggregates();
-    const count = aggregates.totalJobs || 1;
-    const hours = aggregates.totalBookedHours || 1;
+    const count = aggregates.totalJobs;
+    const hours = aggregates.totalBookedHours;
 
     const averages = {
-      avgKwhPerJob: Number((aggregates.totalEnergyKwh / count).toFixed(1)),
-      avgCostPerJob: Number((aggregates.totalCostInr / count).toFixed(0)),
-      avgCo2PerJob: Number((aggregates.totalCo2Kg / count).toFixed(1)),
-      avgKwhPerHour: Number((aggregates.totalEnergyKwh / hours).toFixed(2)),
+      avgKwhPerJob: count > 0 ? Number((aggregates.totalEnergyKwh / count).toFixed(1)) : 0,
+      avgCostPerJob: count > 0 ? Number((aggregates.totalCostInr / count).toFixed(0)) : 0,
+      avgCo2PerJob: count > 0 ? Number((aggregates.totalCo2Kg / count).toFixed(1)) : 0,
+      avgKwhPerHour: hours > 0 ? Number((aggregates.totalEnergyKwh / hours).toFixed(2)) : 0,
     };
 
-    const weeksOrder = ['Week 33', 'Week 34', 'Week 35', 'Week 36'];
     const weekMap: Record<string, {
       jobsCount: number;
       bookedHours: number;
@@ -525,12 +521,8 @@ export class JobRecordStore {
       costSavedInr: number;
     }> = {};
 
-    for (const w of weeksOrder) {
-      weekMap[w] = { jobsCount: 0, bookedHours: 0, energyKwh: 0, energyCostInr: 0, co2Kg: 0, costSavedInr: 0 };
-    }
-
     for (const job of this.jobs) {
-      const w = job.week_label || 'Week 36';
+      const w = job.week_label || `Week ${getIsoWeekNumber(new Date(job.created_at))}`;
       if (!weekMap[w]) {
         weekMap[w] = { jobsCount: 0, bookedHours: 0, energyKwh: 0, energyCostInr: 0, co2Kg: 0, costSavedInr: 0 };
       }
@@ -542,7 +534,7 @@ export class JobRecordStore {
       weekMap[w].costSavedInr += (job.cost_saved_inr || 0);
     }
 
-    const weeklyTrend = Object.keys(weekMap).map((week) => ({
+    const weeklyTrend = Object.keys(weekMap).sort().map((week) => ({
       week,
       jobsCount: weekMap[week].jobsCount,
       bookedHours: Number(weekMap[week].bookedHours.toFixed(1)),
@@ -562,272 +554,6 @@ export class JobRecordStore {
 
   public clear(): void {
     this.jobs = [];
-  }
-
-  public seedDemoJobs(): void {
-    this.jobs = [];
-
-    const seedData: JobRecordInput[] = [
-      // Week 33
-      {
-        id: 'job-seed-w33-01',
-        machine_id: 'mach-01',
-        machine_type: '5-Axis VMC Milling',
-        booked_hours: 14,
-        kwh_per_hour: 18.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 850,
-        week_label: 'Week 33',
-        status: 'Payment Released',
-        procedure_id: 'guide-cnc-offset-ramesh',
-        procedure_task: 'Haas VF-2 Work Coordinate Zero Offset & Tool Length Calibration',
-        efficiency_savings_pct: 8.0,
-        source: 'booking',
-        created_at: '2026-08-20T10:00:00.000Z',
-      },
-      {
-        id: 'job-seed-w33-02',
-        machine_id: 'mach-03',
-        machine_type: 'Plastic Injection Molding',
-        booked_hours: 18,
-        kwh_per_hour: 15.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 480,
-        week_label: 'Week 33',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-08-22T14:30:00.000Z',
-      },
-      {
-        id: 'job-seed-w33-03',
-        machine_id: 'mach-05',
-        machine_type: '100T Hydraulic Forming Press',
-        booked_hours: 10,
-        kwh_per_hour: 22.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 550,
-        week_label: 'Week 33',
-        status: 'Payment Released',
-        procedure_id: 'guide-press-relief-arjun',
-        procedure_task: '100-Ton Hydraulic Press Main Relief Valve Pressure Setting',
-        efficiency_savings_pct: 6.0,
-        source: 'manual',
-        created_at: '2026-08-24T09:15:00.000Z',
-      },
-      {
-        id: 'job-seed-w33-04',
-        machine_id: 'mach-02',
-        machine_type: 'CNC Turning Center',
-        booked_hours: 12,
-        kwh_per_hour: 11.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 450,
-        week_label: 'Week 33',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-08-25T16:00:00.000Z',
-      },
-
-      // Week 34
-      {
-        id: 'job-seed-w34-01',
-        machine_id: 'mach-04',
-        machine_type: '4kW Fiber Laser Sheet Cutter',
-        booked_hours: 16,
-        kwh_per_hour: 28.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 1200,
-        week_label: 'Week 34',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-08-27T11:20:00.000Z',
-      },
-      {
-        id: 'job-seed-w34-02',
-        machine_id: 'mach-06',
-        machine_type: 'Wire EDM Spark Erosion',
-        booked_hours: 20,
-        kwh_per_hour: 8.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 650,
-        week_label: 'Week 34',
-        status: 'Payment Released',
-        procedure_id: 'guide-wire-edm-sunita',
-        procedure_task: 'Wire EDM Brass Wire Breakage Prevention & Deionized Conductivity Reset',
-        efficiency_savings_pct: 12.0,
-        source: 'booking',
-        created_at: '2026-08-29T15:00:00.000Z',
-      },
-      {
-        id: 'job-seed-w34-03',
-        machine_id: 'mach-01',
-        machine_type: '5-Axis VMC Milling',
-        booked_hours: 12,
-        kwh_per_hour: 18.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 850,
-        week_label: 'Week 34',
-        status: 'Payment Released',
-        procedure_id: 'guide-cnc-offset-ramesh',
-        procedure_task: 'Haas VF-2 Work Coordinate Zero Offset & Tool Length Calibration',
-        efficiency_savings_pct: 8.0,
-        source: 'booking',
-        created_at: '2026-08-31T08:45:00.000Z',
-      },
-      {
-        id: 'job-seed-w34-04',
-        machine_id: 'mach-07',
-        machine_type: 'Industrial Steam Boiler',
-        booked_hours: 8,
-        kwh_per_hour: 45.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 350,
-        week_label: 'Week 34',
-        status: 'Payment Released',
-        procedure_id: 'guide-boiler-feedwater-priya',
-        procedure_task: 'Industrial Steam Boiler Feedwater TDS Blowdown & Chemical Deaeration Dosing',
-        efficiency_savings_pct: 15.0,
-        source: 'manual',
-        created_at: '2026-09-02T13:10:00.000Z',
-      },
-
-      // Week 35
-      {
-        id: 'job-seed-w35-01',
-        machine_id: 'mach-03',
-        machine_type: 'Plastic Injection Molding',
-        booked_hours: 24,
-        kwh_per_hour: 15.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 480,
-        week_label: 'Week 35',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-09-04T10:00:00.000Z',
-      },
-      {
-        id: 'job-seed-w35-02',
-        machine_id: 'mach-05',
-        machine_type: '100T Hydraulic Forming Press',
-        booked_hours: 14,
-        kwh_per_hour: 22.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 550,
-        week_label: 'Week 35',
-        status: 'Payment Released',
-        procedure_id: 'guide-press-relief-arjun',
-        procedure_task: '100-Ton Hydraulic Press Main Relief Valve Pressure Setting',
-        efficiency_savings_pct: 6.0,
-        source: 'booking',
-        created_at: '2026-09-06T14:40:00.000Z',
-      },
-      {
-        id: 'job-seed-w35-03',
-        machine_id: 'mach-02',
-        machine_type: 'CNC Turning Center',
-        booked_hours: 16,
-        kwh_per_hour: 11.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 450,
-        week_label: 'Week 35',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-09-08T09:20:00.000Z',
-      },
-      {
-        id: 'job-seed-w35-04',
-        machine_id: 'mach-04',
-        machine_type: '4kW Fiber Laser Sheet Cutter',
-        booked_hours: 12,
-        kwh_per_hour: 28.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 1200,
-        week_label: 'Week 35',
-        status: 'Payment Released',
-        source: 'booking',
-        created_at: '2026-09-10T17:15:00.000Z',
-      },
-
-      // Week 36 (Current week)
-      {
-        id: 'job-seed-w36-01',
-        machine_id: 'mach-01',
-        machine_type: '5-Axis VMC Milling',
-        booked_hours: 18,
-        kwh_per_hour: 18.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 850,
-        week_label: 'Week 36',
-        status: 'Completed',
-        procedure_id: 'guide-cnc-offset-ramesh',
-        procedure_task: 'Haas VF-2 Work Coordinate Zero Offset & Tool Length Calibration',
-        efficiency_savings_pct: 8.0,
-        source: 'booking',
-        created_at: '2026-09-12T11:00:00.000Z',
-      },
-      {
-        id: 'job-seed-w36-02',
-        machine_id: 'mach-06',
-        machine_type: 'Wire EDM Spark Erosion',
-        booked_hours: 16,
-        kwh_per_hour: 8.5,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 650,
-        week_label: 'Week 36',
-        status: 'In Progress',
-        procedure_id: 'guide-wire-edm-sunita',
-        procedure_task: 'Wire EDM Brass Wire Breakage Prevention & Deionized Conductivity Reset',
-        efficiency_savings_pct: 12.0,
-        source: 'booking',
-        created_at: '2026-09-14T15:30:00.000Z',
-      },
-      {
-        id: 'job-seed-w36-03',
-        machine_id: 'mach-03',
-        machine_type: 'Plastic Injection Molding',
-        booked_hours: 20,
-        kwh_per_hour: 15.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 480,
-        week_label: 'Week 36',
-        status: 'Accepted',
-        source: 'booking',
-        created_at: '2026-09-16T12:00:00.000Z',
-      },
-      {
-        id: 'job-seed-w36-04',
-        machine_id: 'mach-07',
-        machine_type: 'Industrial Steam Boiler',
-        booked_hours: 10,
-        kwh_per_hour: 45.0,
-        tariff_per_kwh: 8.50,
-        machine_hour_rate: 350,
-        week_label: 'Week 36',
-        status: 'Requested',
-        procedure_id: 'guide-boiler-feedwater-priya',
-        procedure_task: 'Industrial Steam Boiler Feedwater TDS Blowdown & Chemical Deaeration Dosing',
-        efficiency_savings_pct: 15.0,
-        source: 'booking',
-        created_at: '2026-09-18T10:30:00.000Z',
-      },
-    ];
-
-    for (const item of seedData) {
-      const record = computeJobRecord(item);
-      // Seed reviews for completed jobs
-      if (record.status === 'Payment Released' || record.status === 'Completed') {
-        record.review = {
-          rating: 4.8,
-          quality: 5,
-          timeliness: 5,
-          communication: 4,
-          comment: 'Precision tooling delivered within target run hours. Quality inspection report attached.',
-          reviewer_name: 'Apex Precision Tooling QA',
-          created_at: new Date(new Date(record.created_at).getTime() + 86400000).toISOString(),
-        };
-      }
-      this.jobs.push(record);
-    }
   }
 }
 

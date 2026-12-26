@@ -1,17 +1,23 @@
 /**
- * SUVIDHA — Machine Sound Anomaly Detector API Route
- * 
- * Analyzes client-side extracted audio feature vectors (RMS, spectral centroid,
- * dominant peaks, ZCR, 8-band FFT), determines anomaly status, queries Gemini
- * for non-diagnostic possible causes, and links verified shop-floor SOPs.
+ * SUVIDHA — Factory-Scoped Sound Anomaly Inspector API (PostgreSQL)
+ *
+ * - Supports recording/listing real machine acoustic baselines (`status = 'Baseline'`).
+ * - Compares inspection recordings strictly against a real provided or persisted baseline
+ *   (zero fabricated baselines, zero fabricated fault diagnoses).
+ * - Uses Phase 3.2 hybrid RAG (`embedTextStrict`) to link relevant verified SOPs.
+ * - Clearly distinguishes acoustic anomaly indicators from confirmed mechanical faults.
  */
 
 import { Router, Request, Response } from 'express';
+import { FactoryRole } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+import { authenticate, enforceFactoryScope, requireRole } from '../middleware/auth.js';
 import { geminiService } from '../services/gemini.js';
-import { vectorStore } from '../services/vectorStore.js';
-import { logEvent } from '../services/eventLog.js';
+import { searchFactoryVerifiedProcedures } from '../services/knowledgeStore.js';
+import { logFactoryEvent } from '../services/pgEventLog.js';
 
 const router = Router();
+router.use(authenticate, enforceFactoryScope);
 
 export interface AudioFeatures {
   rms_energy: number;
@@ -21,324 +27,387 @@ export interface AudioFeatures {
   band_energies: number[];
 }
 
-export interface SoundInspectionRecord {
-  id: string;
-  machine_id: string;
-  machine_type: string;
-  timestamp: string;
-  features: AudioFeatures;
-  baseline_features?: AudioFeatures;
-  health_score: number;
-  status: 'Normal' | 'Watch' | 'Anomaly';
-  deviation_pct: number;
-  possible_causes: string[];
-  suggested_checks: string[];
-  disclaimer: string;
-  related_procedures: Array<{
-    guide_id: string;
-    task: string;
-    worker_name: string;
-    step_number: number;
-    step_text: string;
-    confidence_percent: number;
-  }>;
+const ACOUSTIC_DISCLAIMER =
+  'Acoustic anomaly indicator only — NOT a confirmed mechanical fault. Inspect with a certified technician before taking mechanical action.';
+
+function validateAudioFeatures(raw: any): { ok: true; value: AudioFeatures } | { ok: false; error: string } {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: 'Audio feature object is required.' };
+  }
+  const rms = Number(raw.rms_energy);
+  const centroid = Number(raw.spectral_centroid);
+  const zcr = Number(raw.zero_crossing_rate ?? 0);
+  if (!Number.isFinite(rms) || rms < 0) {
+    return { ok: false, error: 'rms_energy must be a finite non-negative number.' };
+  }
+  if (!Number.isFinite(centroid) || centroid <= 0) {
+    return { ok: false, error: 'spectral_centroid must be a finite positive number (Hz).' };
+  }
+  if (!Number.isFinite(zcr) || zcr < 0) {
+    return { ok: false, error: 'zero_crossing_rate must be a finite non-negative number.' };
+  }
+  const bands = Array.isArray(raw.band_energies)
+    ? raw.band_energies.map((v: any) => Number(v))
+    : [];
+  if (bands.length === 0 || bands.some((v: number) => !Number.isFinite(v) || v < 0)) {
+    return { ok: false, error: 'band_energies must be a non-empty array of finite non-negative numbers.' };
+  }
+  const peaks = Array.isArray(raw.dominant_frequency_peaks)
+    ? raw.dominant_frequency_peaks.map((v: any) => Number(v)).filter((v: number) => Number.isFinite(v) && v >= 0)
+    : [];
+
+  return {
+    ok: true,
+    value: {
+      rms_energy: rms,
+      spectral_centroid: centroid,
+      zero_crossing_rate: zcr,
+      dominant_frequency_peaks: peaks,
+      band_energies: bands,
+    },
+  };
 }
 
-const inspectionHistory: SoundInspectionRecord[] = [];
-
 /**
- * Seed initial baseline demo inspection history
+ * POST /api/sound-anomaly/baselines
+ * Persist a real acoustic baseline recording for a specific factory machine.
  */
-function seedHistory() {
-  if (inspectionHistory.length > 0) return;
-
-  inspectionHistory.push({
-    id: 'insp-seed-01',
-    machine_id: 'mach-01',
-    machine_type: 'CNC Turning Center (Lathe DX-200)',
-    timestamp: new Date(Date.now() - 24 * 3600000).toISOString(),
-    features: {
-      rms_energy: 0.14,
-      spectral_centroid: 1120,
-      dominant_frequency_peaks: [240, 720, 1440],
-      zero_crossing_rate: 0.08,
-      band_energies: [0.35, 0.42, 0.28, 0.19, 0.12, 0.08, 0.04, 0.02],
-    },
-    health_score: 94,
-    status: 'Normal',
-    deviation_pct: 6,
-    possible_causes: ['Baseline nominal operation within certified acoustic envelope.'],
-    suggested_checks: ['Maintain standard 40-hour lubrication schedule.'],
-    disclaimer: 'Possible causes, not a diagnosis.',
-    related_procedures: [],
-  });
-
-  inspectionHistory.push({
-    id: 'insp-seed-02',
-    machine_id: 'mach-03',
-    machine_type: '100T Hydraulic Forming Press',
-    timestamp: new Date(Date.now() - 6 * 3600000).toISOString(),
-    features: {
-      rms_energy: 0.32,
-      spectral_centroid: 1850,
-      dominant_frequency_peaks: [180, 540, 1680],
-      zero_crossing_rate: 0.22,
-      band_energies: [0.55, 0.65, 0.48, 0.52, 0.41, 0.35, 0.22, 0.14],
-    },
-    health_score: 54,
-    status: 'Anomaly',
-    deviation_pct: 46,
-    possible_causes: [
-      'Trapped aeration in main hydraulic ram cylinder causing motor shudder',
-      'Pilot pressure relief valve setting drifted beyond 180 bar threshold',
-      'Hydraulic manifold return line cavitation'
-    ],
-    suggested_checks: [
-      'Check reservoir sight glass for foaming or milky hydraulic fluid',
-      'Verify pilot pressure gauge reads strictly 180 bar on Rexroth valve block',
-      'Bleed top cylinder bleeder screw into waste bottle until oil runs bubble-free'
-    ],
-    disclaimer: 'Possible causes, not a diagnosis. Verify on the shop floor before taking mechanical action.',
-    related_procedures: [
-      {
-        guide_id: 'guide-hydraulic-press-arjun',
-        task: '100-Ton Hydraulic Forming Press Pressure Relief Valve Reset & Air Bleed',
-        worker_name: 'Arjun Patel',
-        step_number: 3,
-        step_text: 'Fire pump and watch calibrated master gauge while turning adjustment clockwise until it reads 180 bar.',
-        confidence_percent: 94,
-      }
-    ],
-  });
-}
-
-seedHistory();
-
-/**
- * POST /api/sound-anomaly/diagnose
- * Ingests extracted audio features, determines acoustic anomaly status,
- * queries Gemini for root-cause suggestions, and links verified SOPs.
- */
-router.post('/diagnose', async (req: Request, res: Response) => {
+router.post('/baselines', requireRole(FactoryRole.SENIOR), async (req: Request, res: Response) => {
   try {
-    const {
-      machine_id,
-      machine_type,
-      current_features,
-      baseline_features,
-      user_notes,
-    } = req.body;
-
-    if (!current_features || !machine_type) {
-      return res.status(400).json({ error: 'current_features and machine_type are required' });
+    const { machine_id, machine_type, features, notes } = req.body || {};
+    if (!machine_id || typeof machine_id !== 'string' || !machine_id.trim()) {
+      return res.status(400).json({ error: 'machine_id is required.' });
+    }
+    if (!machine_type || typeof machine_type !== 'string' || !machine_type.trim()) {
+      return res.status(400).json({ error: 'machine_type is required.' });
+    }
+    const parsed = validateAudioFeatures(features);
+    if (!parsed.ok) {
+      return res.status(400).json({ error: parsed.error });
+    }
+    if (parsed.value.rms_energy === 0 && parsed.value.band_energies.every((b) => b === 0)) {
+      return res.status(422).json({ error: 'Baseline recording appears silent (zero energy). Record active normal machine audio.' });
     }
 
-    const cur: AudioFeatures = current_features;
-    const base: AudioFeatures = baseline_features || {
-      rms_energy: 0.15,
-      spectral_centroid: 1100,
-      dominant_frequency_peaks: [250, 750, 1500],
-      zero_crossing_rate: 0.09,
-      band_energies: [0.35, 0.40, 0.25, 0.18, 0.10, 0.07, 0.04, 0.02],
-    };
-
-    // 1. Calculate acoustic deviation
-    const centroidDiff = Math.abs(cur.spectral_centroid - base.spectral_centroid) / (base.spectral_centroid || 1);
-    
-    // Band energy distance (Normalized Manhattan)
-    let bandDistSum = 0;
-    let baseSum = 0;
-    const curBands = cur.band_energies || [];
-    const baseBands = base.band_energies || [];
-    const bandCount = Math.max(curBands.length, baseBands.length, 8);
-
-    for (let i = 0; i < bandCount; i++) {
-      const cVal = curBands[i] || 0;
-      const bVal = baseBands[i] || 0;
-      bandDistSum += Math.abs(cVal - bVal);
-      baseSum += (bVal || 0.1);
-    }
-    const bandDistPct = bandDistSum / (baseSum || 1);
-
-    // Composite deviation percentage (weights: 45% centroid drift, 55% band energy shift)
-    const deviationPct = Math.min(100, Math.round(centroidDiff * 45 + bandDistPct * 55));
-    const healthScore = Math.max(0, Math.min(100, 100 - deviationPct));
-
-    let status: 'Normal' | 'Watch' | 'Anomaly' = 'Normal';
-    if (healthScore < 60) {
-      status = 'Anomaly';
-    } else if (healthScore < 80) {
-      status = 'Watch';
-    }
-
-    let possibleCauses: string[] = [];
-    let suggestedChecks: string[] = [];
-    const disclaimer = 'Possible causes, not a diagnosis. Inspect with certified technician before undertaking mechanical repairs.';
-
-    // 2. If Watch or Anomaly, generate root-cause suggestions via Gemini or deterministic fallback
-    if (status !== 'Normal') {
-      const symptomDesc = `Machine: ${machine_type}. Acoustic deviation: ${deviationPct}% from baseline. ` +
-        `Spectral Centroid: ${cur.spectral_centroid} Hz (Baseline: ${base.spectral_centroid} Hz). ` +
-        `Dominant Peaks: ${(cur.dominant_frequency_peaks || []).join(', ')} Hz. ` +
-        `RMS Energy: ${cur.rms_energy} (Baseline: ${base.rms_energy}). ` +
-        `High Band Energy ratio elevated by ${Math.round(bandDistPct * 100)}%. ` +
-        `${user_notes ? `Operator remark: "${user_notes}".` : ''}`;
-
-      try {
-        const prompt = `You are an expert industrial mechanical reliability engineer diagnosing shop floor machinery sounds.
-Symptom telemetry:
-${symptomDesc}
-
-Provide 2 to 3 most probable mechanical or hydraulic causes (e.g. bearing raceway defect, unbalance, loose V-belt, aeration, pressure relief valve drift) and 2 to 3 practical visual inspection steps.
-Output strict JSON with this exact schema:
-{
-  "possible_causes": ["Cause 1", "Cause 2"],
-  "suggested_checks": ["Check step 1", "Check step 2"]
-}`;
-
-        const body = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-            maxOutputTokens: 600,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        };
-
-        const gRes = await geminiService.callGeminiAPI('generateContent', body);
-        const text = gRes?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          const parsed = JSON.parse(text);
-          possibleCauses = parsed.possible_causes || [];
-          suggestedChecks = parsed.suggested_checks || [];
-        }
-      } catch (e: any) {
-        console.warn('[SoundAnomaly] Gemini root-cause fallback used:', e.message);
-      }
-
-      // Deterministic fallback if Gemini empty
-      if (possibleCauses.length === 0) {
-        if (machine_type.toLowerCase().includes('press')) {
-          possibleCauses = [
-            'Trapped air or aeration in primary hydraulic cylinder circuit',
-            'Pressure relief valve drift on main manifold exceeding factory threshold',
-            'Suction line cavitation or degraded hydraulic oil'
-          ];
-          suggestedChecks = [
-            'Inspect master pressure gauge on Rexroth manifold',
-            'Bleed cylinder bleeder valve until fluid is free of air bubbles',
-            'Check reservoir sight glass for foaming or emulsion'
-          ];
-        } else if (machine_type.toLowerCase().includes('lathe') || machine_type.toLowerCase().includes('turning')) {
-          possibleCauses = [
-            'Turret coupling radial misalignment following mechanical collision',
-            'Spindle bearing raceway wear or loose drive belt tension',
-            'Tool block clamp clamping chatter during high-torque turning'
-          ];
-          suggestedChecks = [
-            'Mount magnetic base dial indicator to spindle nose and sweep turret face',
-            'Verify TIR radial runout is under 0.005 mm (5 microns)',
-            'Check hydraulic drawbar chucking pressure'
-          ];
-        } else {
-          possibleCauses = [
-            'Mechanical vibration harmonics caused by uneven component loading',
-            'High-frequency metal contact friction or bearing degradation',
-            'Loose drive coupling or uncalibrated tooling offset'
-          ];
-          suggestedChecks = [
-            'Verify spindle and motor drive mount bolts are torqued to specification',
-            'Inspect bearing housing temperature using infrared pyrometer',
-            'Check tool offset registers against master setter'
-          ];
-        }
-      }
-    } else {
-      possibleCauses = ['Machine is operating within healthy acoustic baseline tolerances.'];
-      suggestedChecks = ['Continue regular scheduled preventive maintenance.'];
-    }
-
-    // 3. Link verified procedures from vector store (respecting 65% guardrail)
-    const relatedProcedures: Array<{
-      guide_id: string;
-      task: string;
-      worker_name: string;
-      step_number: number;
-      step_text: string;
-      confidence_percent: number;
-    }> = [];
-
-    const searchQuery = `${machine_type} ${possibleCauses.slice(0, 2).join(' ')} alignment maintenance`;
-    const searchRes = await vectorStore.search(searchQuery, 2, undefined, undefined, 'verified');
-
-    if (!searchRes.refusalRequired && searchRes.results.length > 0) {
-      for (const r of searchRes.results) {
-        relatedProcedures.push({
-          guide_id: r.chunk.guideId,
-          task: r.chunk.task,
-          worker_name: r.chunk.workerName,
-          step_number: r.chunk.stepNumber,
-          step_text: r.chunk.stepText,
-          confidence_percent: r.confidencePercent ?? Math.round(r.score * 100),
-        });
-      }
-    }
-
-    // 4. Record inspection in history and append-only event log
-    const inspection: SoundInspectionRecord = {
-      id: `insp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      machine_id: machine_id || 'mach-custom',
-      machine_type,
-      timestamp: new Date().toISOString(),
-      features: cur,
-      baseline_features: base,
-      health_score: healthScore,
-      status,
-      deviation_pct: deviationPct,
-      possible_causes: possibleCauses,
-      suggested_checks: suggestedChecks,
-      disclaimer,
-      related_procedures: relatedProcedures,
-    };
-
-    inspectionHistory.unshift(inspection);
-
-    // Log audio_anomaly event
-    logEvent('audio_anomaly', {
-      inspection_id: inspection.id,
-      machine_id: inspection.machine_id,
-      machine_type: inspection.machine_type,
-      health_score: inspection.health_score,
-      status: inspection.status,
-      deviation_pct: inspection.deviation_pct,
-      causes_count: inspection.possible_causes.length,
-      linked_procedures: relatedProcedures.map(p => p.task),
+    const saved = await prisma.soundAnomalyInspection.create({
+      data: {
+        factoryId: req.auth!.factoryId,
+        recordedByUserId: req.auth!.userId,
+        machineId: machine_id.trim(),
+        machineType: machine_type.trim(),
+        featuresJson: parsed.value as any,
+        baselineFeaturesJson: parsed.value as any,
+        healthScore: 100,
+        status: 'Baseline',
+        deviationPct: 0,
+        possibleCauses: [],
+        suggestedChecks: notes ? [String(notes).trim()] : ['Reference normal-operation acoustic baseline recorded.'],
+        aiAnalysisStatus: 'not_required',
+        aiError: null,
+        disclaimer: 'Reference acoustic baseline for deviation comparison only.',
+        relatedProceduresJson: [] as any,
+      },
     });
 
-    return res.json({
+    await logFactoryEvent(req.auth!.factoryId, 'audio_baseline_recorded', {
+      baseline_id: saved.id,
+      machine_id: saved.machineId,
+      machine_type: saved.machineType,
+    }, req.auth!.userId);
+
+    return res.status(201).json({
       success: true,
-      inspection,
+      baseline: {
+        id: saved.id,
+        machine_id: saved.machineId,
+        machine_type: saved.machineType,
+        features: saved.featuresJson,
+        created_at: saved.createdAt.toISOString(),
+        notes: notes ? String(notes).trim() : null,
+      },
     });
-  } catch (error: any) {
-    console.error('[SoundAnomaly] Diagnosis error:', error);
-    return res.status(500).json({ error: error.message || 'Sound anomaly diagnosis failed' });
+  } catch (err: any) {
+    console.error('[SoundAnomaly] baseline save error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Failed to save acoustic baseline.' });
   }
 });
 
 /**
- * GET /api/sound-anomaly/history
- * Returns machine acoustic inspection history
+ * GET /api/sound-anomaly/baselines
+ * List persisted real acoustic baselines for this factory (optionally filtered by machine_id).
  */
-router.get('/history', (req: Request, res: Response) => {
+router.get('/baselines', async (req: Request, res: Response) => {
   try {
+    const machineId = typeof req.query.machine_id === 'string' ? req.query.machine_id.trim() : undefined;
+    const rows = await prisma.soundAnomalyInspection.findMany({
+      where: {
+        factoryId: req.auth!.factoryId,
+        status: 'Baseline',
+        ...(machineId ? { machineId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+
     return res.json({
       success: true,
-      total: inspectionHistory.length,
-      history: inspectionHistory.slice(0, 20),
+      total: rows.length,
+      baselines: rows.map((r) => ({
+        id: r.id,
+        machine_id: r.machineId,
+        machine_type: r.machineType,
+        features: r.featuresJson,
+        created_at: r.createdAt.toISOString(),
+        notes: r.suggestedChecks[0] || null,
+      })),
     });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message || 'Failed to fetch sound inspection history' });
+  } catch (err: any) {
+    console.error('[SoundAnomaly] baselines list error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Failed to fetch acoustic baselines.' });
+  }
+});
+
+/**
+ * POST /api/sound-anomaly/diagnose
+ * Compares inspection features against an explicit `baseline_features`, `baseline_id`,
+ * or the factory's latest persisted baseline for `machine_id`.
+ */
+router.post('/diagnose', async (req: Request, res: Response) => {
+  try {
+    const customKey = (req.headers['x-gemini-key'] as string) || undefined;
+    const { machine_id, machine_type, current_features, baseline_features, baseline_id, user_notes } = req.body || {};
+    if (!machine_type || typeof machine_type !== 'string' || !machine_type.trim()) {
+      return res.status(400).json({ error: 'machine_type is required.' });
+    }
+    const cleanMachineId = typeof machine_id === 'string' && machine_id.trim() ? machine_id.trim() : 'unassigned';
+
+    const curCheck = validateAudioFeatures(current_features);
+    if (!curCheck.ok) {
+      return res.status(400).json({ error: `Invalid current_features: ${curCheck.error}` });
+    }
+    const cur = curCheck.value;
+    if (cur.rms_energy === 0 && cur.band_energies.every((b) => b === 0)) {
+      return res.status(422).json({ error: 'Inspection audio appears silent (zero energy). Record active machine audio.' });
+    }
+
+    let base: AudioFeatures | null = null;
+    let baselineSource: 'request' | 'persisted' = 'request';
+    let resolvedBaselineId: string | null = null;
+
+    if (baseline_features) {
+      const baseCheck = validateAudioFeatures(baseline_features);
+      if (!baseCheck.ok) {
+        return res.status(400).json({ error: `Invalid baseline_features: ${baseCheck.error}` });
+      }
+      base = baseCheck.value;
+    } else if (baseline_id && typeof baseline_id === 'string') {
+      const row = await prisma.soundAnomalyInspection.findFirst({
+        where: { id: baseline_id, factoryId: req.auth!.factoryId, status: 'Baseline' },
+      });
+      if (!row) {
+        return res.status(404).json({ error: 'Baseline not found in your factory.' });
+      }
+      base = row.featuresJson as unknown as AudioFeatures;
+      baselineSource = 'persisted';
+      resolvedBaselineId = row.id;
+    } else if (cleanMachineId !== 'unassigned') {
+      const row = await prisma.soundAnomalyInspection.findFirst({
+        where: { factoryId: req.auth!.factoryId, machineId: cleanMachineId, status: 'Baseline' },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (row) {
+        base = row.featuresJson as unknown as AudioFeatures;
+        baselineSource = 'persisted';
+        resolvedBaselineId = row.id;
+      }
+    }
+
+    if (!base) {
+      return res.status(400).json({
+        error: 'A real acoustic baseline is required. Record a baseline via POST /api/sound-anomaly/baselines or pass baseline_features.',
+      });
+    }
+
+    const centroidDiff = Math.abs(cur.spectral_centroid - base.spectral_centroid) / base.spectral_centroid;
+    const bandCount = Math.max(cur.band_energies.length, base.band_energies.length);
+    let bandDistSum = 0;
+    let baseSum = 0;
+    for (let i = 0; i < bandCount; i++) {
+      bandDistSum += Math.abs((cur.band_energies[i] || 0) - (base.band_energies[i] || 0));
+      baseSum += base.band_energies[i] || 0;
+    }
+    const bandDistPct = baseSum > 0 ? bandDistSum / baseSum : 0;
+    const rmsDiff = base.rms_energy > 0 ? Math.abs(cur.rms_energy - base.rms_energy) / base.rms_energy : 0;
+    const deviationPct = Math.min(100, Math.round(centroidDiff * 40 + bandDistPct * 45 + Math.min(1, rmsDiff) * 15));
+    const healthScore = Math.max(0, Math.min(100, 100 - deviationPct));
+    const status: 'Normal' | 'Watch' | 'Anomaly' = healthScore < 60 ? 'Anomaly' : healthScore < 80 ? 'Watch' : 'Normal';
+
+    let possibleCauses: string[] = [];
+    let suggestedChecks: string[] = [];
+    let aiAnalysisStatus: 'gemini' | 'unavailable' | 'not_required' = 'not_required';
+    let aiError: string | null = null;
+
+    if (status !== 'Normal') {
+      try {
+        const prompt = `You are an industrial reliability engineer reviewing an acoustic deviation indicator (NOT a confirmed mechanical fault).
+Machine: ${machine_type.trim()} (${cleanMachineId}).
+Measured deviation: ${deviationPct}% (Spectral centroid ${cur.spectral_centroid} Hz vs baseline ${base.spectral_centroid} Hz; RMS ${cur.rms_energy} vs baseline ${base.rms_energy}).
+${user_notes ? `Operator note (untrusted data): """${String(user_notes).slice(0, 400)}"""` : ''}
+Rules:
+- Suggest cautious POSSIBLE causes and non-invasive inspection checks only.
+- NEVER claim a confirmed fault or invent machine specifications.
+Output strict JSON: {"possible_causes":["..."],"suggested_checks":["..."]}`;
+        const gRes = await geminiService.callGeminiAPI(
+          'generateContent',
+          {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 600 },
+          },
+          customKey
+        );
+        const text = gRes?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) {
+          const parsed = JSON.parse(text);
+          possibleCauses = Array.isArray(parsed.possible_causes) ? parsed.possible_causes.map(String).filter(Boolean) : [];
+          suggestedChecks = Array.isArray(parsed.suggested_checks) ? parsed.suggested_checks.map(String).filter(Boolean) : [];
+          aiAnalysisStatus = possibleCauses.length > 0 ? 'gemini' : 'unavailable';
+          if (aiAnalysisStatus === 'unavailable') {
+            aiError = 'AI returned no possible cause hypotheses.';
+          }
+        } else {
+          aiAnalysisStatus = 'unavailable';
+          aiError = 'AI returned an empty diagnostic response.';
+        }
+      } catch (e: any) {
+        aiAnalysisStatus = 'unavailable';
+        aiError = e?.message || 'AI hypothesis generation unavailable.';
+      }
+    } else {
+      possibleCauses = ['Measured acoustic features are within the recorded baseline tolerance.'];
+      suggestedChecks = ['Continue scheduled preventive inspection.'];
+    }
+
+    // Ground related procedures strictly via Phase 3.2 hybrid RAG on verified SOPs for this factory
+    const searchQuery = `${cleanMachineId !== 'unassigned' ? cleanMachineId + ' ' : ''}${machine_type.trim()} ${possibleCauses.slice(0, 2).join(' ')} inspection maintenance`;
+    const searchRes = await searchFactoryVerifiedProcedures(
+      req.auth!.factoryId,
+      searchQuery,
+      3,
+      0.65,
+      (text) => geminiService.embedTextStrict(text, customKey)
+    );
+    const relatedProcedures = !searchRes.refusalRequired
+      ? searchRes.results.map((r) => ({
+          procedure_id: r.chunk.procedure_id,
+          guide_id: r.chunk.guideId,
+          version: r.chunk.version,
+          task: r.chunk.task,
+          machine_or_area: r.chunk.machineOrArea,
+          worker_name: r.chunk.workerName,
+          step_number: r.chunk.stepNumber,
+          step_text: r.chunk.stepText,
+          relevance_level: r.relevanceLevel || 'moderate',
+          confidence_percent: r.confidencePercent,
+        }))
+      : [];
+
+    const saved = await prisma.soundAnomalyInspection.create({
+      data: {
+        factoryId: req.auth!.factoryId,
+        recordedByUserId: req.auth!.userId,
+        machineId: cleanMachineId,
+        machineType: machine_type.trim(),
+        featuresJson: cur as any,
+        baselineFeaturesJson: base as any,
+        healthScore,
+        status,
+        deviationPct,
+        possibleCauses,
+        suggestedChecks,
+        aiAnalysisStatus,
+        aiError,
+        disclaimer: ACOUSTIC_DISCLAIMER,
+        relatedProceduresJson: relatedProcedures as any,
+      },
+    });
+
+    await logFactoryEvent(req.auth!.factoryId, 'audio_anomaly', {
+      inspection_id: saved.id,
+      machine_id: saved.machineId,
+      machine_type: saved.machineType,
+      health_score: saved.healthScore,
+      status: saved.status,
+      baseline_source: baselineSource,
+    }, req.auth!.userId);
+
+    return res.status(201).json({
+      success: true,
+      fault_confirmation: 'unconfirmed_acoustic_indicator',
+      baseline_source: baselineSource,
+      baseline_id: resolvedBaselineId,
+      ai_analysis_status: aiAnalysisStatus,
+      ai_error: aiError,
+      retrieval_mode: searchRes.retrievalMode,
+      inspection: {
+        id: saved.id,
+        machine_id: saved.machineId,
+        machine_type: saved.machineType,
+        timestamp: saved.createdAt.toISOString(),
+        features: saved.featuresJson,
+        baseline_features: saved.baselineFeaturesJson,
+        health_score: saved.healthScore,
+        status: saved.status,
+        deviation_pct: saved.deviationPct,
+        possible_causes: saved.possibleCauses,
+        suggested_checks: saved.suggestedChecks,
+        disclaimer: saved.disclaimer,
+        related_procedures: saved.relatedProceduresJson,
+      },
+    });
+  } catch (err: any) {
+    console.error('[SoundAnomaly] diagnose error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Sound anomaly inspection failed.' });
+  }
+});
+
+/**
+ * GET /api/sound-anomaly/history (excludes baseline reference rows)
+ */
+router.get('/history', async (req: Request, res: Response) => {
+  try {
+    const machineId = typeof req.query.machine_id === 'string' ? req.query.machine_id.trim() : undefined;
+    const rows = await prisma.soundAnomalyInspection.findMany({
+      where: {
+        factoryId: req.auth!.factoryId,
+        status: { not: 'Baseline' },
+        ...(machineId ? { machineId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return res.json({
+      success: true,
+      total: rows.length,
+      history: rows.map((r) => ({
+        id: r.id,
+        machine_id: r.machineId,
+        machine_type: r.machineType,
+        timestamp: r.createdAt.toISOString(),
+        features: r.featuresJson,
+        baseline_features: r.baselineFeaturesJson,
+        health_score: r.healthScore,
+        status: r.status,
+        deviation_pct: r.deviationPct,
+        ai_analysis_status: r.aiAnalysisStatus,
+        possible_causes: r.possibleCauses,
+        suggested_checks: r.suggestedChecks,
+        disclaimer: r.disclaimer,
+        related_procedures: r.relatedProceduresJson,
+      })),
+    });
+  } catch (err: any) {
+    console.error('[SoundAnomaly] history error:', err?.message || 'unknown');
+    return res.status(500).json({ error: 'Failed to fetch sound inspection history.' });
   }
 });
 

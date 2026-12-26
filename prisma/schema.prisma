@@ -1,0 +1,536 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FactoryRole {
+  SENIOR
+  OPERATOR
+}
+
+enum ProcedureStatus {
+  draft
+  verified
+  rejected
+}
+
+enum JobLifecycleStatus {
+  Requested
+  Accepted
+  InProgress @map("In Progress")
+  Completed
+  PaymentReleased @map("Payment Released")
+  Cancelled
+}
+
+enum PaymentStatus {
+  unfunded
+  held
+  released
+}
+
+model User {
+  id              String               @id @default(cuid())
+  email           String               @unique
+  passwordHash    String               @map("password_hash")
+  fullName        String               @map("full_name")
+  isActive        Boolean              @default(true) @map("is_active")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  memberships     FactoryMembership[]
+  sentInvitations EmployeeInvitation[] @relation("InvitedBy")
+  refreshSessions RefreshSession[]
+
+  @@map("users")
+}
+
+model Factory {
+  id                         String                   @id @default(cuid())
+  name                       String
+  industry                   String
+  location                   String
+  state                      String?
+  employeeCount              Int?                     @map("employee_count")
+  turnoverBand               String?                  @map("turnover_band")
+  exportsToEu                Boolean                  @default(false) @map("exports_to_eu")
+  monthlyKwh                 Float?                   @map("monthly_kwh")
+  udyamNumber                String?                  @unique @map("udyam_number")
+  udyamFormatValid           Boolean                  @default(false) @map("udyam_format_valid")
+  createdAt                  DateTime                 @default(now()) @map("created_at")
+  updatedAt                  DateTime                 @updatedAt @map("updated_at")
+
+  memberships                FactoryMembership[]
+  invitations                EmployeeInvitation[]
+  refreshSessions            RefreshSession[]
+  procedures                 Procedure[]
+  procedureSteps             ProcedureStep[]
+  knowledgeRequests          KnowledgeRequest[]
+  trainingRecords            TrainingRecord[]
+  soundAnomalyInspections    SoundAnomalyInspection[]
+  machineListings            MachineListing[]
+  hostedBookings             MarketplaceBooking[]     @relation("HostFactory")
+  requestedBookings          MarketplaceBooking[]     @relation("RequesterFactory")
+  jobRecords                 JobRecord[]
+  electricityBills           ElectricityBillRecord[]
+  utilityMetrics             UtilityMetric[]
+  sustainabilityAssessments  SustainabilityAssessment[]
+  systemEvents               SystemEvent[]
+
+  @@map("factories")
+}
+
+model FactoryMembership {
+  id        String      @id @default(cuid())
+  userId    String      @map("user_id")
+  factoryId String      @map("factory_id")
+  role      FactoryRole
+  isActive  Boolean     @default(true) @map("is_active")
+  joinedAt  DateTime    @default(now()) @map("joined_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  factory   Factory     @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, factoryId])
+  @@index([factoryId])
+  @@index([userId])
+  @@map("factory_memberships")
+}
+
+model EmployeeInvitation {
+  id              String      @id @default(cuid())
+  factoryId       String      @map("factory_id")
+  invitedByUserId String      @map("invited_by_user_id")
+  email           String
+  role            FactoryRole @default(OPERATOR)
+  tokenHash       String      @unique @map("token_hash")
+  expiresAt       DateTime    @map("expires_at")
+  acceptedAt      DateTime?   @map("accepted_at")
+  revokedAt       DateTime?   @map("revoked_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  factory         Factory     @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  invitedBy       User        @relation("InvitedBy", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([factoryId])
+  @@index([email])
+  @@index([expiresAt])
+  @@map("employee_invitations")
+}
+
+model RefreshSession {
+  id                  String    @id @default(cuid())
+  userId              String    @map("user_id")
+  factoryId           String    @map("factory_id")
+  tokenHash           String    @unique @map("token_hash")
+  userAgent           String?   @map("user_agent")
+  ipAddress           String?   @map("ip_address")
+  expiresAt           DateTime  @map("expires_at")
+  revokedAt           DateTime? @map("revoked_at")
+  replacedBySessionId String?   @map("replaced_by_session_id")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  factory             Factory   @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([factoryId])
+  @@index([expiresAt])
+  @@map("refresh_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Knowledge Module (Factory-Scoped + pgvector Embeddings)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Procedure {
+  id                   String          @id @default(cuid())
+  factoryId            String          @map("factory_id")
+  createdByUserId      String?         @map("created_by_user_id")
+  task                 String
+  machineOrArea        String          @map("machine_or_area")
+  machineTag           String          @map("machine_tag")
+  workerName           String          @map("worker_name")
+  workerRole           String?         @map("worker_role")
+  language             String          @default("English")
+  originalTranscript   String?         @map("original_transcript")
+  englishTranscript    String?         @map("english_transcript")
+  detectedLanguage     String?         @map("detected_language")
+  purpose              String?
+  prerequisites        String[]        @default([])
+  ppeRequired          String[]        @default([]) @map("ppe_required")
+  warnings             String[]        @default([])
+  toolsRequired        String[]        @default([]) @map("tools_required")
+  commonMistakes       String[]        @default([]) @map("common_mistakes")
+  troubleshooting      String[]        @default([])
+  missingInfoFlags     String[]        @default([]) @map("missing_info_flags")
+  embeddingStatus      String          @default("pending") @map("embedding_status")
+  embeddingError       String?         @map("embedding_error")
+  embeddingUpdatedAt   DateTime?       @map("embedding_updated_at")
+  tags                 String[]        @default([])
+  efficiencyNote       String?         @map("efficiency_note")
+  efficiencySavingsPct Float?          @map("efficiency_savings_pct")
+  status               ProcedureStatus @default(draft)
+  version              Int             @default(1)
+  verifiedBy           String?         @map("verified_by")
+  verifiedAt           DateTime?       @map("verified_at")
+  rejectionReason      String?         @map("rejection_reason")
+  historyJson          Json            @default("[]") @map("history_json")
+  recordedAt           DateTime        @default(now()) @map("recorded_at")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+
+  factory              Factory          @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  steps                ProcedureStep[]
+  trainingRecords      TrainingRecord[]
+
+  @@index([factoryId, status])
+  @@index([factoryId, createdAt])
+  @@map("procedures")
+}
+
+model ProcedureStep {
+  id                String                      @id @default(cuid())
+  procedureId       String                      @map("procedure_id")
+  factoryId         String                      @map("factory_id")
+  stepNumber        Int                         @map("step_number")
+  languageOriginal  String                      @default("English") @map("language_original")
+  textOriginal      String                      @map("text_original")
+  textEn            String                      @map("text_en")
+  searchableContent String                      @map("searchable_content")
+  embedding         Unsupported("vector(3072)")?
+  embeddingModel    String?                     @map("embedding_model")
+  status            ProcedureStatus             @default(draft)
+  tags              String[]                    @default([])
+  createdAt         DateTime                    @default(now()) @map("created_at")
+  updatedAt         DateTime                    @updatedAt @map("updated_at")
+
+  procedure         Procedure                   @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+  factory           Factory                     @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@unique([procedureId, stepNumber])
+  @@index([factoryId, status])
+  @@index([procedureId])
+  @@map("procedure_steps")
+}
+
+model KnowledgeRequest {
+  id                  String   @id @default(cuid())
+  factoryId           String   @map("factory_id")
+  requestedByUserId   String?  @map("requested_by_user_id")
+  requesterName       String   @map("requester_name")
+  topic               String
+  machineOrArea       String   @map("machine_or_area")
+  priority            String   @default("routine")
+  details             String
+  status              String   @default("open")
+  resolvedProcedureId String?  @map("resolved_procedure_id")
+  historyJson         Json     @default("[]") @map("history_json")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  factory             Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, status])
+  @@map("knowledge_requests")
+}
+
+model TrainingRecord {
+  id             String   @id @default(cuid())
+  factoryId      String   @map("factory_id")
+  procedureId    String   @map("procedure_id")
+  userId         String?  @map("user_id")
+  kind           String   // 'package' | 'attempt'
+  packageJson    Json?    @map("package_json")
+  aiGenerated    Boolean  @default(false) @map("ai_generated")
+  scorePct       Int?     @map("score_pct")
+  correctCount   Int?     @map("correct_count")
+  totalQuestions Int?     @map("total_questions")
+  passed         Boolean?
+  answersJson    Json?    @map("answers_json")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  factory        Factory   @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  procedure      Procedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, procedureId])
+  @@index([factoryId, kind])
+  @@map("training_records")
+}
+
+model SoundAnomalyInspection {
+  id                    String   @id @default(cuid())
+  factoryId             String   @map("factory_id")
+  recordedByUserId      String?  @map("recorded_by_user_id")
+  machineId             String   @map("machine_id")
+  machineType           String   @map("machine_type")
+  featuresJson          Json     @map("features_json")
+  baselineFeaturesJson  Json     @map("baseline_features_json")
+  healthScore           Int      @map("health_score")
+  status                String   // 'Normal' | 'Watch' | 'Anomaly'
+  deviationPct          Int      @map("deviation_pct")
+  possibleCauses        String[] @default([]) @map("possible_causes")
+  suggestedChecks       String[] @default([]) @map("suggested_checks")
+  aiAnalysisStatus      String   @default("not_required") @map("ai_analysis_status")
+  aiError               String?  @map("ai_error")
+  disclaimer            String
+  relatedProceduresJson Json     @default("[]") @map("related_procedures_json")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  factory               Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, createdAt])
+  @@map("sound_anomaly_inspections")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Capacity Marketplace Domain (Explicitly Published Sharing + Private Orders)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MachineListing {
+  id               String                 @id @default(cuid())
+  factoryId        String                 @map("factory_id")
+  machineType      String                 @map("machine_type")
+  model            String
+  location         String
+  hourlyRateInr    Float                  @map("hourly_rate_inr")
+  powerRatingKw    Float                  @map("power_rating_kw")
+  operatorIncluded Boolean                @default(false) @map("operator_included")
+  isPublished      Boolean                @default(false) @map("is_published")
+  status           String                 @default("available")
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  factory          Factory                @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  availabilities   MachineAvailability[]
+  bookings         MarketplaceBooking[]
+  jobRecords       JobRecord[]
+
+  @@index([factoryId])
+  @@index([isPublished, status])
+  @@map("machine_listings")
+}
+
+model MachineAvailability {
+  id        String         @id @default(cuid())
+  machineId String         @map("machine_id")
+  factoryId String         @map("factory_id")
+  slotStart DateTime       @map("slot_start")
+  slotEnd   DateTime       @map("slot_end")
+  isBooked  Boolean        @default(false) @map("is_booked")
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  machine   MachineListing @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, isBooked])
+  @@index([factoryId])
+  @@map("machine_availability")
+}
+
+model MarketplaceBooking {
+  id                 String             @id @default(cuid())
+  machineId          String             @map("machine_id")
+  hostFactoryId      String             @map("host_factory_id")
+  requesterFactoryId String             @map("requester_factory_id")
+  requestedByUserId  String?            @map("requested_by_user_id")
+  bookedHours        Float              @map("booked_hours")
+  status             JobLifecycleStatus @default(Requested)
+  notes              String?
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  machine            MachineListing     @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  hostFactory        Factory            @relation("HostFactory", fields: [hostFactoryId], references: [id], onDelete: Cascade)
+  requesterFactory   Factory            @relation("RequesterFactory", fields: [requesterFactoryId], references: [id], onDelete: Cascade)
+  jobRecord          JobRecord?
+
+  @@index([hostFactoryId])
+  @@index([requesterFactoryId])
+  @@index([machineId])
+  @@map("marketplace_bookings")
+}
+
+model JobRecord {
+  id                   String                   @id @default(cuid())
+  factoryId            String                   @map("factory_id")
+  hostFactoryId        String?                  @map("host_factory_id")
+  bookingId            String?                  @unique @map("booking_id")
+  machineListingId     String?                  @map("machine_listing_id")
+  machineRef           String                   @map("machine_ref")
+  machineType          String                   @map("machine_type")
+  bookedHours          Float                    @map("booked_hours")
+  kwhPerHour           Float                    @map("kwh_per_hour")
+  tariffPerKwh         Float                    @map("tariff_per_kwh")
+  energyKwh            Float                    @map("energy_kwh")
+  energyCost           Float                    @map("energy_cost")
+  machineHourRate      Float                    @map("machine_hour_rate")
+  machineCost          Float                    @map("machine_cost")
+  totalCost            Float                    @map("total_cost")
+  co2Kg                Float                    @map("co2_kg")
+  procedureId          String?                  @map("procedure_id")
+  procedureTask        String?                  @map("procedure_task")
+  efficiencySavingsPct Float?                   @map("efficiency_savings_pct")
+  kwhSaved             Float?                   @map("kwh_saved")
+  costSavedInr         Float?                   @map("cost_saved_inr")
+  weekLabel            String                   @map("week_label")
+  status               JobLifecycleStatus       @default(Requested)
+  statusHistoryJson    Json                     @default("[]") @map("status_history_json")
+  customerName         String?                  @map("customer_name")
+  source               String                   @default("booking")
+  createdByUserId      String?                  @map("created_by_user_id")
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
+
+  factory              Factory                  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  booking              MarketplaceBooking?      @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  machineListing       MachineListing?          @relation(fields: [machineListingId], references: [id], onDelete: SetNull)
+  review               JobReview?
+  payments             SimulatedPaymentRecord[]
+
+  @@index([factoryId, createdAt])
+  @@index([hostFactoryId])
+  @@index([machineRef])
+  @@map("job_records")
+}
+
+model JobReview {
+  id             String    @id @default(cuid())
+  jobId          String    @unique @map("job_id")
+  factoryId      String    @map("factory_id")
+  hostFactoryId  String?   @map("host_factory_id")
+  machineRef     String    @map("machine_ref")
+  reviewerUserId String?   @map("reviewer_user_id")
+  reviewerName   String?   @map("reviewer_name")
+  rating         Float
+  quality        Int
+  timeliness     Int
+  communication  Int
+  comment        String    @default("")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  job            JobRecord @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([machineRef])
+  @@index([factoryId])
+  @@index([hostFactoryId])
+  @@map("job_reviews")
+}
+
+model SimulatedPaymentRecord {
+  id                 String        @id @default(cuid())
+  jobId              String        @map("job_id")
+  requesterFactoryId String        @map("requester_factory_id")
+  hostFactoryId      String?       @map("host_factory_id")
+  amountInr          Float         @map("amount_inr")
+  status             PaymentStatus @default(unfunded)
+  upiVpa             String?       @map("upi_vpa")
+  isSimulated        Boolean       @default(true) @map("is_simulated")
+  fundedAt           DateTime?     @map("funded_at")
+  releasedAt         DateTime?     @map("released_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  job                JobRecord     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([requesterFactoryId])
+  @@index([hostFactoryId])
+  @@map("simulated_payment_records")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sustainability Domain (Factory-Scoped Utility Bills & Assessments)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ElectricityBillRecord {
+  id               String          @id @default(cuid())
+  factoryId        String          @map("factory_id")
+  uploadedByUserId String?         @map("uploaded_by_user_id")
+  billPeriod       String          @map("bill_period")
+  discomName       String?         @map("discom_name")
+  consumerNumber   String?         @map("consumer_number")
+  connectedLoadKw  Float?          @map("connected_load_kw")
+  billedDemandKva  Float?          @map("billed_demand_kva")
+  totalKwh         Float           @map("total_kwh")
+  powerFactor      Float?          @map("power_factor")
+  pfPenaltyInr     Float?          @map("pf_penalty_inr")
+  totalAmountInr   Float           @map("total_amount_inr")
+  source           String          @default("manual_entry")
+  confirmed        Boolean         @default(false)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  factory          Factory         @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  utilityMetrics   UtilityMetric[]
+
+  @@index([factoryId, createdAt])
+  @@map("electricity_bill_records")
+}
+
+model UtilityMetric {
+  id                 String                 @id @default(cuid())
+  factoryId          String                 @map("factory_id")
+  billId             String?                @map("bill_id")
+  periodLabel        String                 @map("period_label")
+  kwhConsumed        Float                  @map("kwh_consumed")
+  peakDemandKva      Float?                 @map("peak_demand_kva")
+  powerFactor        Float?                 @map("power_factor")
+  effectiveTariffInr Float?                 @map("effective_tariff_inr")
+  scope2Co2Kg        Float                  @map("scope2_co2_kg")
+  confirmedByUserId  String?                @map("confirmed_by_user_id")
+  confirmedAt        DateTime               @default(now()) @map("confirmed_at")
+  createdAt          DateTime               @default(now()) @map("created_at")
+
+  factory            Factory                @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  bill               ElectricityBillRecord? @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  @@index([factoryId, confirmedAt])
+  @@map("utility_metrics")
+}
+
+model SustainabilityAssessment {
+  id                  String   @id @default(cuid())
+  factoryId           String   @map("factory_id")
+  createdByUserId     String?  @map("created_by_user_id")
+  periodLabel         String   @map("period_label")
+  overallScore        Float?   @map("overall_score")
+  energyEfficiency    Float?   @map("energy_efficiency")
+  machineUtilization  Float?   @map("machine_utilization")
+  wasteAndEmissions   Float?   @map("waste_and_emissions")
+  scope2MonthlyTons   Float?   @map("scope2_monthly_tons")
+  totalJobKwh         Float    @default(0) @map("total_job_kwh")
+  totalBillKwh        Float?   @map("total_bill_kwh")
+  estimatedSavingsInr Float?   @map("estimated_savings_inr")
+  cbamStatus          String   @map("cbam_status")
+  notes               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  factory             Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, createdAt])
+  @@map("sustainability_assessments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared Factory-Scoped Audit & Event Log
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SystemEvent {
+  id          String   @id @default(cuid())
+  factoryId   String   @map("factory_id")
+  userId      String?  @map("user_id")
+  type        String
+  payloadJson Json     @default("{}") @map("payload_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  factory     Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, createdAt])
+  @@index([factoryId, type])
+  @@map("system_events")
+}

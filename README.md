@@ -1,208 +1,286 @@
-# 🧠 SUVIDHA — Unified Factory Brain for Indian MSMEs
+<div align="center">
 
-> **Enterprise Edition (v1.0)**  
-> *One platform. One shared brain. Three production capabilities to help every MSME survive and grow.*
+# SUVIDHA — Shared Industrial Intelligence Platform for MSMEs
 
----
+*Smarter Factories. Stronger MSMEs.*
 
-## 🏭 Executive Summary & Problem Framing
+An AI-powered, multi-tenant industrial workspace unifying shop-floor knowledge preservation, shared machine capacity, and electricity sustainability insights for Indian manufacturing MSMEs.
 
-Most Industry 4.0 and digital manufacturing tools solve small factory problems in complete isolation. **SUVIDHA** unifies tacit workforce knowledge, regional machine capacity sharing, and industrial sustainability compliance into a single, shared data layer — because in a real production plant, these challenges are never separate.
+![React](https://img.shields.io/badge/React-18.3-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express%204-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![Google%20Gemini](https://img.shields.io/badge/Google%20Gemini-Flash%20Lite-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon%20%2B%20pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6.19-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Academic%20Portfolio%20Prototype-0EA5E9?style=for-the-badge)
 
-```mermaid
-flowchart TD
-    subgraph Inputs ["Shop Floor Ingestion Layer"]
-        VN["Senior Spoken Voice Notes & SOPs"]
-        OPR["Operator Unmet Knowledge Needs"]
-        MTR["Machine Run-Hours & Capacity Logs"]
-        UB["Industrial Electricity Utility Bills"]
-    end
+**[GitHub Repository](https://github.com/atharva-0605/SUVIDHA)** • **[Interactive Architecture](architecture.html)**
 
-    subgraph SharedBrain ["SUVIDHA Unified Factory Brain (Shared Data Layer)"]
-        GEM["Gemini Multimodal Transcription & Schema Extractor"]
-        VEC[("In-Memory Cosine Vector Store\n(Chunk-per-Step with TF-IDF Domain Calibration)")]
-        RBAC["Role-Based Access Gatekeeper (Senior vs. Operator)"]
-        CAP["Inter-Factory Capacity & Escrow Engine"]
-        ESG["CEA-Calibrated Industrial Carbon & Tariff Ledger"]
-        
-        VN --> GEM --> VEC
-        OPR --> VEC
-        VEC <--> RBAC
-        MTR --> CAP
-        UB --> ESG
-        CAP -.->|"Run-Hour Telemetry"| ESG
-    end
+*No public deployment or demo video URL is currently published; SUVIDHA runs locally with Neon PostgreSQL (`pgvector`) and a Google Gemini API key.*
 
-    subgraph Modules ["Core Production Capabilities (Unified Sidebar)"]
-        M1["Module 1: Input & Structuring\n(Senior Ingest & Review | Operator AI Mentor & Helpdesk)"]
-        M2["Module 2: Capacity Marketplace\n(Senior Full Booking & Quotes | Operator Catalog View)"]
-        M3["Module 3: Sustainability Advisor\n(Utility Bill OCR · ESG Score · SIDBI 4E Export)"]
-    end
-
-    RBAC <--> M1
-    CAP <--> M2
-    ESG <--> M3
-```
+</div>
 
 ---
 
-## 🛡️ Role-Based Operating Architecture (RBAC)
+## About
 
-SUVIDHA implements a hardened, dual-role operating model tailored specifically for Indian manufacturing environments:
+Small and medium manufacturing enterprises (MSMEs) in India routinely contend with three connected operational challenges:
 
-### 1. Senior Plant Superintendent (`senior`)
-* **Data Ingest & Schema**: Record audio voice notes or paste transcripts in English, Hindi, Marathi, Gujarati, or Tamil. Gemini extracts a strict engineering JSON schema (procedural steps, lockout safety warnings, required tools, common mistakes).
-* **Draft Verification & Approval Queue**: All ingested procedures enter a quarantine draft state. Senior supervisors inspect extracted steps, perform inline edits, review operator requests, and verify procedures with audit timestamps and version tracking.
-* **Capacity Marketplace**: Full industrial quote estimation with rush multipliers, slot booking, 5-stage milestone tracking, and UPI escrow management.
-* **Sustainability & Energy**: Industrial utility bill OCR, peak demand monitoring, and SIDBI 4E green finance reporting.
+- **Loss of experienced workers' practical knowledge** — Critical machine setup, troubleshooting, and safety know-how often stays unspoken on the shop floor, leaving newer operators exposed to downtime and rework when senior technicians retire or rotate.
+- **Underutilized manufacturing capacity** — Expensive CNC and fabrication machines sit idle between shifts while neighboring units turn away urgent jobs or overpay for ad-hoc outsourcing.
+- **Rising energy costs and reporting pressure** — Factory teams struggle to connect monthly electricity bills, power-factor penalties, machine run-hours, and export carbon expectations (such as EU CBAM buyer requests) into clear, actionable records.
 
-### 2. Shop Floor Operator (`operator`)
-* **Ask AI Mentor**: Consult a grounded RAG chatbot powered by senior worker knowledge chunks with explicit citations (`"Based on Ramesh Kumar's note on CNC Lathe Turret Alignment, Step 4"`).
-* **Calibrated Safety Refusal**: Mandatory refusal guardrail triggers safety cards if retrieval confidence drops below **65%** or if the query is out-of-domain or adversarial.
-* **Request Information / Knowledge Need Desk**: Operators log unmet troubleshooting needs directly from the shop floor. Submitting automatically generates a draft cue in the Senior Superintendent's review queue.
-* **Capacity Catalog**: Browse available regional machine capacity and equipment capabilities in read-only mode.
+**SUVIDHA** addresses these challenges inside one factory-isolated, role-based workspace combining three integrated modules: **AI Knowledge Hub**, **Capacity Marketplace**, and **Sustainability Advisor**.
+
+> **Scope Notice:** SUVIDHA is a non-commercial academic engineering portfolio prototype. AI outputs require human review, marketplace escrow payments are simulated, energy and Scope 2 figures include clearly labeled estimates, and government scheme/CBAM outputs are informational guidance rather than certified compliance or official verification.
 
 ---
 
-## 🌟 Core Production Capabilities
+## Key Features
 
-### 1. Input & Structuring / AI Mentor
-* **Multilingual Speech Ingestion**: Supports phonetic nuances and vernacular technical terms across 5 Indian languages.
-* **Granular Chunk-per-Step Vector Index**: Every operational procedure is indexed at the individual step level rather than as whole documents, ensuring pinpoint precision in responses.
-* **Closed-Loop Knowledge Desk**: Unanswered operator questions become actionable draft cues for senior supervisors, closing the factory tacit knowledge loop.
+### AI Knowledge Hub
+- **Multilingual Knowledge Capture** — Accepts typed notes, microphone recordings, and audio uploads in English, Hindi, and Marathi with server-side PCM/RMS silence preflight validation (`HTTP 422` before spending Gemini quota).
+- **Structured Machine Procedure Generation** — Uses Gemini to transcribe, translate, and extract title, machine, purpose, prerequisites, PPE, tools, ordered steps, safety warnings, troubleshooting notes, and missing-information flags without inventing specifications.
+- **Senior Review, Approval & Versioning** — Manages `draft → verified / rejected` lifecycles, preserves original source transcripts alongside English translations, tracks version history, and allows retryable embedding generation without losing procedure records.
+- **Hybrid Semantic & Keyword Retrieval** — Combines `pgvector` cosine similarity (`3072`-dimensional vectors) with PostgreSQL full-text search (`ts_rank_cd`, `simple` config) scoped strictly to the authenticated factory's approved procedures, with a factory-scoped TF-IDF extractive fallback if embeddings or Gemini are unavailable.
+- **Grounded AI Assistance** — Responds in simple English, Hindi, or Marathi exclusively from retrieved approved procedures, displaying clickable procedure-grouped citations, exact step references, safety precautions, and explicit refusals when evidence is insufficient.
+- **Photo-Based Troubleshooting** — Supports camera capture and image upload inspection grounded in approved factory procedures, surfacing visible observations, uncertainty notes, and safety concerns.
+- **Machine Sound Check** — Extracts Web Audio spectral/energy features in the browser to compare inspection audio against Senior-recorded machine baselines; results are labeled as acoustic deviation indicators, not confirmed mechanical faults.
+- **Operator Training & Quizzes** — Dedicated Operator **Training & Quiz** tab featuring approved procedure instructions, safety checklists, AI-generated grounded MCQs, graded explanations, and persisted attempt history (with read-only Senior oversight).
+- **Knowledge Requests** — Lets Operators request missing procedures and lets Seniors track, resolve, and link requests to newly approved SOPs.
 
-### 2. Capacity Marketplace
-* **Regional Equipment Network**: Listings for CNC Lathes, 5-Axis VMC Milling Centers, Hydraulic Presses, and Fiber Laser Cutters.
-* **Instant Quote Estimator**: Cost estimation incorporating machine complexity, setup overhead, hourly rates, and rush multipliers.
-* **5-Stage Escrow Protection**: Milestone tracking (`Requested` → `Accepted` → `Funded Escrow` → `In Progress` → `Completed` → `Payment Released`) with simulated UPI escrow.
-* **Trust & Performance Telemetry**: Machine ratings, on-time delivery percentages, and verified reviews.
+### Capacity Marketplace
+- **Machine Listings & Availability** — Seniors create, edit, publish, and manage machine slots; listings become discoverable across factories only when explicitly published (`isPublished = true`).
+- **Quotation & Booking Workflow** — Calculates quotes from actual listing hourly rates, machine power ratings, and requested duration while preventing overlapping slot reservations.
+- **Job Lifecycle & Milestone Tracking** — Persists controlled transitions across `Requested → Accepted → In Progress → Completed → Payment Released` (and `Cancelled`), scoped strictly to booking participants.
+- **Simulated Escrow & Payment Release** — Models `unfunded → held → released` escrow states explicitly flagged as simulated (`isSimulated = true`) with no real payment gateway integrated.
+- **Job Reviews & History** — Captures ratings and feedback strictly from completed jobs.
+- **Role-Based Permissions** — Keeps Operator marketplace access read-only at the catalog level while protecting bookings, pricing, and job records for Senior accounts.
 
-### 3. Sustainability Advisor
-* **Utility Bill OCR Engine**: Automatically extracts Peak Demand (kVA), Total Energy (kWh), Billing Demand, and Power Factor from industrial utility bills.
-* **Circular ESG Resilience Score (74/100)**: Evaluates energy efficiency, capacity utilization, and carbon management.
-* **Time-of-Day (TOD) Tariff Optimization**: Actionable recommendations for shifting peak loads to night tariffs and installing capacitor banks to eliminate power factor penalties.
-* **SIDBI 4E Green Finance Report**: One-click downloadable audit-ready report calibrated to official Bureau of Energy Efficiency (BEE) and Central Electricity Authority (CEA) emission factors (0.716 kg CO₂/kWh).
-
----
-
-## 📐 Strict Engineering Knowledge Schema
-
-Every captured voice note is converted into a normalized, type-safe schema before indexing:
-
-```json
-{
-  "task": "CNC Lathe Turret Alignment & Zero-Point Dial Calibration",
-  "machine_or_area": "CNC Turning Center (Lathe DX-200, Bay 3)",
-  "machine_tag": "CNC Lathe DX-200",
-  "steps": [
-    "Power off main spindle drive and engage the emergency interlock before touching the turret face.",
-    "Clean the turret mounting disc using lint-free isopropylic wipes to remove trapped brass chips.",
-    "Mount the 0.001mm dial test indicator (DTI) on the spindle nose chuck and sweep the radial face.",
-    "Torque the M10 bolts diagonally in two passes: first pass to 35 Nm, final pass to 70 Nm with a calibrated torque wrench."
-  ],
-  "warnings": [
-    "CRITICAL: Never adjust the turret while hydraulic clamp pressure is active — this can shatter curvic coupling teeth.",
-    "Do not use steel hammers on the turret housing or dowel pins."
-  ],
-  "tools_required": [
-    "0.001mm magnetic base dial test indicator (DTI)",
-    "Brass drift hammer (500g)",
-    "Calibrated torque wrench (10-100 Nm range)"
-  ],
-  "common_mistakes": [
-    "Tightening retaining bolts sequentially in a circle instead of a star/diagonal pattern."
-  ],
-  "worker_name": "Ramesh Kumar",
-  "worker_role": "Senior Tool & Die Machinist (22 yrs experience)",
-  "language": "English",
-  "status": "verified",
-  "recorded_at": "2026-09-16T08:30:00.000Z",
-  "verified_by": "Senior Plant Superintendent",
-  "version": 1
-}
-```
+### Sustainability Advisor
+- **Electricity Bill Extraction & Confirmation** — Parses uploaded DISCOM bill images and PDFs with Gemini into reviewable draft fields alongside manual entry, with duplicate-bill detection and explicit Senior confirmation before persistence.
+- **Energy Consumption & Cost Tracking** — Tracks confirmed kWh consumption, billed demand (kVA), power factor, PF penalties, and effective tariff records separately from estimated job energy.
+- **Indicative Scope 2 & Job-Level Emissions** — Calculates Scope 2 emissions from confirmed monthly bills and displays clearly labeled estimated job-level energy/emissions using the configured CEA baseline grid factor (`0.716 kg CO₂/kWh`).
+- **Indicative ESG Assessments** — Computes and snapshots weighted internal indicators from confirmed power factor, job-to-bill utilization, and emissions (displaying `N/A` whenever required inputs are missing).
+- **What-If Energy Savings Calculator** — Estimates potential monthly savings from reducing peak demand, improving power factor, and shifting load to off-peak hours using transparent tariff assumptions (disabled until baseline data exists).
+- **Rule-Based Government Schemes Matching** — Matches persisted factory profile fields against a local reference catalog of MSME energy, certification, and credit schemes with official portal links and missing-criteria prompts linking back to the Factory Profile.
+- **EU Export & CBAM Guidance** — Presents plain-language Regulation (EU) 2023/956 context, distinguishing implemented capture capabilities from actual factory records, with role-appropriate PDF (print) and Senior JSON exports.
 
 ---
 
-## 🛠️ Technology Stack
+## User Roles & Access Control
 
-| Layer | Component | Technologies Used |
-| :--- | :--- | :--- |
-| **Frontend** | Single Page Application | React 18, Vite 6, TypeScript 5.7, Tailwind CSS, Lucide Icons, Canvas Confetti |
-| **Backend** | REST API Server | Node.js (ESM), Express 4, Multer, TSX Watch, CORS |
-| **AI / Multimodal** | LLM, Vision & Speech | Google Gemini 3.6 Flash / Flash Latest (Audio Transcription, Vision, Strict JSON Mode) |
-| **Vector Store** | In-Memory Embeddings | Cosine Similarity Vector Index with Step Chunking, Domain Normalization & 65% Confidence Guardrail |
-| **Verification Suite**| Automated Benchmark | 24-Point Comprehensive In-Domain & Adversarial Test Suite (`/api/eval/run`) |
+| Capability | Senior | Operator |
+|---|---|---|
+| Factory registration & profile editing | Full (create / edit factory profile) | Read-only factory profile view |
+| Employee invitations & membership management | Create, copy, revoke invites; deactivate/reactivate members (last active Senior protected) | Not permitted |
+| Knowledge capture & procedure approval | Record/upload knowledge, edit drafts, approve/reject, retry search indexing | Submit knowledge requests only |
+| Approved machine procedures access | Full factory SOPs (draft, verified, rejected) & version history | Approved (`verified`) factory SOPs only |
+| AI Assistant, photo troubleshooting & sound checks | Record machine sound baselines; view operational guidance | Ask AI Assistant, photo inspection & run sound checks |
+| Training & quizzes | Read-only training attempt oversight | Take procedure quizzes & view own history |
+| Capacity Marketplace | Manage listings, slots, quotes, bookings, lifecycle, simulated escrow & reviews | Read-only published catalog browsing |
+| Sustainability Advisor | Bills OCR/entry, metrics, ESG snapshots, calculator, schemes, CBAM & PDF/JSON export | Read-only CBAM guidance & authorized summary export |
+
+### Authentication & Security Mechanisms
+- **JWT + HttpOnly Refresh Rotation** — Short-lived Bearer JWT access tokens held in memory (`15m` default) paired with opaque refresh tokens stored strictly as SHA-256 hashes and rotated via `HttpOnly` cookies (`SameSite=Lax` in dev, `Strict` + `Secure` in production).
+- **CSRF & Origin Protection** — Double-submit `x-csrf-token` header verified with `crypto.timingSafeEqual` alongside an explicit CORS origin allow-list.
+- **RBAC & Factory-Level Data Isolation** — Deny-by-default REST middleware (`authenticate`, `requireRole`, `enforceFactoryScope`) re-validates active `User` and `FactoryMembership` rows in PostgreSQL on every protected request and rejects cross-factory identifiers.
+- **Invitation-Based Onboarding & Safeguards** — Atomic factory + initial Senior creation, single-use expiring SHA-256-hashed Operator invitations, `bcryptjs` password hashing (cost 12), `zod` request validation, `express-rate-limit` throttling (`20 / 15m` strict auth, `60 / 15m` refresh), and security response headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`).
 
 ---
 
-## 🚀 Local Installation & Quickstart
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React `18.3.1`, TypeScript `5.7.3`, Vite `6.4.6` (route-level lazy loading), Tailwind CSS `3.4.17`, `lucide-react` `0.475.0`, `canvas-confetti` `1.9.4`, Web Audio API, IndexedDB |
+| **Backend** | Node.js, Express `4.21.2`, TypeScript `5.7.3`, `tsx` `4.19.3`, `zod` `4.6.7`, `multer` `1.4.5-lts.1` |
+| **Generative AI** | Google Gemini API — `gemini-3.5-flash-lite` (primary), `gemini-3.1-flash-lite` (configured fallback) |
+| **Embeddings & RAG** | `gemini-embedding-001` (`3072`-dim vectors), `pgvector` cosine distance (`<=>`), PostgreSQL full-text search (`ts_rank_cd`), factory-scoped TF-IDF extractive fallback |
+| **Database & Persistence** | Neon PostgreSQL (managed external DB), Prisma ORM `6.19.3` (20 factory-scoped tables + 3 migrations) |
+| **Authentication & Security** | `bcryptjs` `3.0.3`, `jsonwebtoken` `9.0.3`, `cookie-parser` `1.4.7`, `cors` `2.8.5`, `express-rate-limit` `8.7.6`, double-submit CSRF, SHA-256 token & invite hashing |
+| **Testing & Evaluation** | Isolated temporary-schema regression script, `backend/scripts/testAuthRbac.ts`, `backend/scripts/runEval.ts`, `prisma validate`, `tsc` |
+| **Architecture** | Native Archify `3.2.0` interactive standalone HTML renderer (`architecture.html`) |
+
+---
+
+## Application Screenshots
+
+| Landing Page | Senior Overview Dashboard |
+| :---: | :---: |
+| ![SUVIDHA Landing Page](docs/screenshots/01_landing_page.png) | ![SUVIDHA Senior Dashboard](docs/screenshots/02_senior_dashboard.png) |
+
+| AI Knowledge Hub | Capacity Marketplace |
+| :---: | :---: |
+| ![SUVIDHA AI Knowledge Hub](docs/screenshots/03_knowledge_hub.png) | ![SUVIDHA Capacity Marketplace](docs/screenshots/04_capacity_marketplace.png) |
+
+| Sustainability Advisor | Operator Training & Quiz |
+| :---: | :---: |
+| ![SUVIDHA Sustainability Advisor](docs/screenshots/05_sustainability_advisor.png) | ![SUVIDHA Operator Training](docs/screenshots/06_operator_training.png) |
+
+---
+
+## System Architecture
+
+**[Explore Interactive System Architecture](architecture.html)** *(native Archify `3.2.0` standalone diagram — open directly in a browser for zoom, theme toggle, presets, route tracing, semantic lens, node search, explanation cards, and export).*
+
+The architecture connects five layers inside strict browser, application-server, external-AI, and external-database boundaries:
+
+1. **User & Presentation Layer** — Senior and Operator actors interact with the React + TypeScript SPA covering public landing/auth onboarding and role-based dashboards (`AuthContext` holds access tokens in memory; Web Audio and IndexedDB support sound checks and offline SOP caching).
+2. **Backend API & Security Layer** — Express 4 REST API on port `3001` enforces deny-by-default routing across 11 module routers with JWT verification, live DB membership checks, RBAC, `enforceFactoryScope`, `zod` validation, rate limiting, CORS/CSRF protections, and PCM/RMS audio preflight checks.
+3. **Core Application Modules** — Three factory-scoped domains: **AI Knowledge Hub** (multilingual capture, SOP approval, hybrid RAG, photo/sound checks, training), **Capacity Marketplace** (listings, booking, job lifecycle, simulated escrow, reviews — direct DB with zero Gemini calls), and **Sustainability Advisor** (bill OCR review, energy/Scope 2 estimates, calculator, schemes, CBAM guidance).
+4. **AI & Processing Services** — External Google Gemini HTTPS endpoints (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-embedding-001`) sit outside the server boundary, while hybrid retrieval (`knowledgeStore.ts`), TF-IDF fallback (`vectorStore.ts`), deterministic scheme matching (`schemeMatcher.ts`), and CBAM rules (`cbam.ts`) run server-side.
+5. **Database & Persistence Layer** — Neon PostgreSQL managed outside the server boundary persists 20 factory-scoped tables through Prisma ORM `6.19.3`, storing `vector(3072)` embeddings and full-text searchable steps alongside auth, marketplace, sustainability, and `system_events` audit records.
+
+---
+
+## Installation & Local Setup
 
 ### Prerequisites
-* **Node.js**: v18.0.0 or higher
-* **npm**: v9.0.0 or higher
-* **Gemini API Key**: Obtain a key from [Google AI Studio](https://aistudio.google.com/)
+- **Node.js** `v20+` (verified on `v24.13.0`) and **npm**
+- A **PostgreSQL** database with the **`pgvector`** extension enabled (e.g., [Neon](https://neon.tech))
+- A **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/) *(optional for non-AI Marketplace/Auth workflows; required for extraction, embeddings, OCR, Q&A, photo analysis, and quiz generation)*
 
-### 1. Clone & Configure Environment
+### 1. Clone & Install Dependencies
 ```bash
-# Clone the repository
-https://github.com/atharva-0605/SUVIDHA.git
-cd suvidha
+git clone https://github.com/atharva-0605/SUVIDHA.git
+cd SUVIDHA
 
-Edit `.env` and provide your Gemini API key:
-```env
-PORT=3001
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-VITE_API_URL=http://localhost:3001/api
-```
-
-### 2. Install Dependencies
-```bash
-# Install root and backend dependencies
+# Root & backend dependencies
 npm install
 
-# Install frontend dependencies
+# Frontend dependencies
 npm --prefix frontend install
 ```
 
-### 3. Build & Typecheck
+### 2. Configure Environment Variables
 ```bash
-# Verify backend TypeScript compilation (0 errors)
-npm run build:backend
+cp .env.example .env
+```
+Populate the required values in `.env` (never commit `.env`):
 
-# Verify frontend production build (0 errors)
-npm run build:frontend
+| Variable | Requirement | Purpose |
+|---|---|---|
+| `PORT` | Required | Express API port (default `3001`) |
+| `DATABASE_URL` | Required | Neon PostgreSQL connection string (`?sslmode=require&schema=public`) |
+| `JWT_ACCESS_SECRET` | Required | Strong random signing secret (`>= 32` characters) |
+| `GEMINI_API_KEY` | Required for AI | Google AI Studio API key |
+| `GEMINI_MODEL` / `GEMINI_MODELS` | Optional | Generation model override and fallback list (`gemini-3.5-flash-lite,gemini-3.1-flash-lite`) |
+| `GEMINI_EMBEDDING_MODEL` | Optional | Embedding model (`gemini-embedding-001`) |
+| `CORS_ORIGIN` | Optional | Allowed origins (defaults to `localhost` / `127.0.0.1` ports `5173` and `4173`) |
+| `VITE_API_URL` | Required | Backend REST base URL for Vite (default `http://localhost:3001/api`) |
+
+### 3. Generate Prisma Client & Apply Migrations
+```bash
+npm run db:generate
+npm run db:deploy
 ```
 
-### 4. Start the Application
+### 4. Start Development Servers
 ```bash
-# Launch both backend and frontend concurrently
+# Run backend (port 3001) and frontend (port 5173) together
 npm run dev
 ```
+Or run separately:
+```bash
+npm run dev:backend   # http://localhost:3001/api/health
+npm run dev:frontend  # http://localhost:5173
+```
 
-* **Frontend UI**: [http://localhost:5173](http://localhost:5173)
-* **Backend API Health**: [http://localhost:3001/api/health](http://localhost:3001/api/health)
-* **Automated Evaluation Benchmark**: [http://localhost:3001/api/eval/run](http://localhost:3001/api/eval/run)
+### 5. Production Build & Start
+```bash
+npm run build:backend
+npm run build:frontend
+npm start
+```
 
 ---
 
-## 🧪 Running the 24-Point Automated Evaluation Benchmark
+## Application Workflow
 
-To run the complete automated evaluation benchmark directly from the CLI:
+1. **Register a Factory (Senior)** — Open `/register`, enter factory details (with optional format-validated UDYAM number and EU export flag), and create the initial Senior account atomically.
+2. **Invite & Onboard an Operator** — From **Employees**, generate a single-use, expiring Operator invitation link, open `/accept-invite`, and register as an Operator.
+3. **Capture & Approve a Machine Procedure** — As Senior in **AI Knowledge Hub**, record audio or enter procedure notes in English, Hindi, or Marathi, review the extracted structured draft and missing-info flags, then approve it to publish and index it for AI search.
+4. **Use Grounded AI Assistance & Training** — Sign in as Operator to ask questions with clickable verified citations, upload a defect photo, run a **Machine Sound Check** against a Senior baseline, or complete the **Training & Quiz** tab to persist scored attempts.
+5. **Run the Capacity Marketplace Lifecycle** — As Senior, publish a machine listing with open availability slots, review rate-based quotes, progress a booking through `Requested → Accepted → In Progress → Completed → Payment Released` *(simulated escrow)*, and submit a post-completion review.
+6. **Review Sustainability Insights** — Upload an electricity bill image/PDF for OCR review (or enter manually), confirm it to compute Scope 2 emissions and rule-based suggestions, test the **Energy Savings Calculator**, check matched government schemes, and inspect **EU Export & Carbon Reporting Guidance** (PDF/JSON export).
 
-```bash
-npm run test:eval
+---
+
+## Testing & Evaluation Highlights
+
+### Latest Technical Stabilization & Build Verification
+
+- **Automated Regression Suite (isolated temporary Neon schema, dropped on teardown)**: **`30 / 30` passed (`0` failures)** — covering `/api/health`, CORS origin allow-list/rejection, factory registration & duplicate rejection, Operator invite/accept/reuse prevention, CSRF & refresh rotation, last active Senior self-deactivation protection, employee deactivation/reactivation (`401` enforcement), Senior/Operator RBAC (`submit-quiz`, baselines, bills, jobs, factory profile), cross-factory isolation, published marketplace listing visibility & availability, sustainability bill confirmation & duplicate guard, exact Scope 2 math (`12000 × 0.716 = 8592 kg`), deterministic scheme matching (`6` matches), Operator CBAM access, and logout. Existing `public` database records were confirmed untouched (`6` users, `2` factories before and after).
+- **Schema, Builds & Hygiene**: `npx prisma validate`, `npx prisma generate` (`v6.19.3`), `npm run build:backend`, and `npm run build:frontend` all passed; tracked secret scan returned `0` hits; tracked ignored build artifacts were reduced to `0`.
+- **Native Archify Verification**: `archify deliver` and `archify check` passed **`9 / 9` checks** (`0` errors, `0` warnings, `provenance: current`, `872,045` bytes) with browser verification confirming `6` populated legend categories and `0` console errors.
+- **Manual Browser Smoke Check**: Verified lazy-loaded `/`, `/login`, and `/register` routes at `1440×900` with `0` chunk/JS errors.
+
+### Frontend Bundle Optimization (Route-Level Lazy Loading)
+
+| Metric | Before | After |
+|---|---|---|
+| Initial JavaScript bundle | `567.10 kB` | **`206.15 kB`** (`−63.6%`) |
+| Initial gzip bundle | `136.29 kB` | **`63.84 kB`** |
+| Vite chunk size warnings | Present | **None** |
+
+*Note: Live Gemini inference and the full end-to-end marketplace escrow/review lifecycle were validated during earlier phase verifications and were intentionally not re-run during the latest stabilization pass to avoid unnecessary API quota usage. All evaluation metrics above are scoped to automated checks, deterministic rules, and isolated test fixtures rather than exhaustive production benchmarking.*
+
+---
+
+## Security, Limitations & Scope
+
+- **Academic Portfolio Prototype**: SUVIDHA is built for educational demonstration and portfolio evaluation, not as a certified production ERP, financial, or regulatory platform.
+- **External AI Processing & Human Oversight**: Voice transcription, SOP structuring, grounded Q&A, photo analysis, bill OCR, and quiz generation transmit inputs over HTTPS to the external Google Gemini API. Generated procedures and troubleshooting guidance must always be reviewed by qualified personnel.
+- **Simulated Payments & Indicative Estimates**: Capacity Marketplace escrow/payment release is simulated (`isSimulated = true`) with no payment gateway integration. Job-level energy and Scope 2 figures are estimated using the configured CEA reference factor (`0.716 kg CO₂/kWh`), not live hardware sub-metering.
+- **Non-Certified Advisory Outputs**: Internal ESG indices are not external audits, government scheme matches are informational (no live Udyam or portal verification API), and CBAM guidance is not legal or official compliance certification.
+- **Dependency Advisories**: `frontend` production `npm audit` reports `0` vulnerabilities. The root lockfile reports `4` high-severity transitive advisories (`deepmerge-ts <8.0.0`, `effect <=3.22.0`, `@prisma/config`, `prisma 6.13.0–7.10.0`) pulled by `prisma@6.19.3` (declared in `devDependencies`, linked as `peerOptional` by `@prisma/client`). Those packages belong to Prisma CLI configuration tooling and are not imported by the Express runtime; resolving them requires a breaking major upgrade to `prisma@8.x` rather than a non-breaking patch.
+- **Deployment Status**: Currently configured for local execution connected to Neon PostgreSQL and Google AI Studio; no live public deployment is active.
+
+---
+
+## Project Structure
+
+```text
+SUVIDHA/
+├── frontend/                  # React 18 + TypeScript + Vite 6 + Tailwind SPA
+│   ├── public/                # PWA manifest, service worker & static logo
+│   └── src/
+│       ├── components/        # Header, Sidebar, Footer, ReviewQueue, SoundAnomalyPanel, SharedDataLayerDiagram
+│       ├── context/           # AuthContext (in-memory JWT + CSRF session handling)
+│       ├── screens/           # Landing, Auth, Overview, 3 Core Modules, Factory & Employees
+│       ├── types/             # Shared TypeScript interfaces
+│       └── utils/             # API client, Web Audio feature extractor, i18n, IndexedDB cache
+├── backend/                   # Node.js + Express 4 REST API & services
+│   ├── config/                # Emission/industrial constants & CBAM rules
+│   ├── data/                  # Local scheme catalog & isolated evaluation fixtures
+│   ├── lib/                   # Prisma Client instance & DB health check
+│   ├── middleware/            # JWT auth, RBAC, factory scoping & CSRF guards
+│   ├── models/                # Shared domain types used by matchers & evaluation
+│   ├── routes/                # 11 authenticated/public Express routers
+│   ├── scripts/               # Auth/RBAC & evaluation scripts
+│   ├── services/              # Gemini, KnowledgeStore (pgvector + FTS), Training, SchemeMatcher, Audit
+│   └── utils/                 # Crypto/JWT/CORS helpers, Zod schemas, audio preflight, i18n
+├── prisma/
+│   ├── schema.prisma          # 20 factory-scoped models + pgvector column
+│   └── migrations/            # 3 versioned PostgreSQL migrations + lock file
+├── docs/
+│   └── screenshots/           # Application screenshots referenced in README (6 PNGs)
+├── .archify/                  # Preserved Archify candidate config
+├── architecture.html          # Standalone native Archify 3.2.0 interactive architecture
+├── .env.example               # Safe environment variable template
+├── .gitignore                 # Excludes node_modules, dist, .env, caches, uploads & temp receipts
+├── package.json               # Root/backend scripts & dependencies
+├── package-lock.json          # Root lockfile
+└── README.md                  # Project documentation
 ```
 
-**Target Benchmark Performance**:
-* **Test Cases**: 24 / 24 Passed (100% Success)
-* **Average Latency**: < 200 ms
-* **Evaluation Categories**:
-  1. *Procedural Precision Benchmarks* (Lathe, Injection Molding, Hydraulic Press, Boiler TDS)
-  2. *Multilingual Procedural Retrieval* (Hindi, Marathi, Hinglish)
-  3. *Adversarial Out-of-Domain Refusal Guardrails* (Automated 65% confidence cap enforcement)
-  4. *Senior Verification & Draft Isolation* (Draft quarantine validation)
-  5. *Multimodal Vision Diagnostics* (Defect photos vs. unrelated image refusals)
-  6. *Cross-Module Energy & Job Costing* (Run-hour to carbon emissions linkage)
-  7. *CBAM Scope 2 Exposure & SIDBI Scheme Matcher*
-  8. *Capacity Marketplace Trust & UPI Escrow Lifecycle*
+---
+
+## Author
+
+**Atharva Pawar — AI & Data Science Undergraduate**
+
+GitHub: [https://github.com/atharva-0605](https://github.com/atharva-0605)
+
+*SUVIDHA is an academic AI and full-stack software engineering portfolio project focused on practical industrial intelligence for Indian MSMEs.*

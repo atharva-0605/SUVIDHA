@@ -37,10 +37,10 @@ export const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'role.toggle': 'Role Mode',
 
     // Knowledge Capture
-    'kc.title': 'Tacit Knowledge Capture & AI Mentor',
-    'kc.recordTab': 'Record & Structure',
+    'kc.title': 'AI Knowledge Hub',
+    'kc.recordTab': 'Record Knowledge',
     'kc.reviewTab': 'Review Queue',
-    'kc.mentorTab': 'AI RAG Mentor',
+    'kc.mentorTab': 'AI Assistant',
     'kc.startRecord': 'Start Recording',
     'kc.stopRecord': 'Stop Recording',
     'kc.listening': 'Listening...',
@@ -67,10 +67,10 @@ export const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'rq.seniorOnly': 'Supervisor approval required to certify draft procedures.',
 
     // Mentor Chat
-    'mentor.title': 'AI Shop Floor Mentor',
-    'mentor.subtitle': 'Ask any factory procedure in your native language.',
+    'mentor.title': 'AI Assistant',
+    'mentor.subtitle': 'Ask about any approved machine procedure in your language.',
     'mentor.placeholder': 'Ask in English, हिन्दी, मराठी, ગુજરાતી, தமிழ்...',
-    'mentor.send': 'Ask Mentor',
+    'mentor.send': 'Ask Assistant',
     'mentor.verifiedBy': 'Verified by',
     'mentor.onDate': 'on',
     'mentor.confidence': 'Confidence Match',

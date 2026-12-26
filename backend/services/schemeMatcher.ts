@@ -51,12 +51,15 @@ export interface MatchedScheme extends Scheme {
 
 export interface SchemeMatchResult {
   factoryName: string;
+  profileConfigured: boolean;
   totalSchemesEvaluated: number;
   eligibleSchemesCount: number;
   matchedSchemes: MatchedScheme[];
   lockedSchemes: MatchedScheme[];
   missingEligibilityHints: string[];
   verifiedDisclaimer: string;
+  aiMode: 'gemini' | 'rule-based';
+  aiFallbackReason?: string;
 }
 
 export class SchemeMatcherService {
@@ -97,9 +100,30 @@ export class SchemeMatcherService {
   ): Promise<SchemeMatchResult> {
     if (this.schemes.length === 0) this.loadSchemes();
 
-    const activePf = energyData?.powerFactor ?? 0.84;
-    const activeKwh = energyData?.monthlyKwh ?? profile.monthly_kwh ?? 18500;
+    const activePf = energyData?.powerFactor !== undefined && Number.isFinite(Number(energyData.powerFactor))
+      ? Number(energyData.powerFactor)
+      : undefined;
+    const activeKwh = energyData?.monthlyKwh !== undefined && Number.isFinite(Number(energyData.monthlyKwh))
+      ? Number(energyData.monthlyKwh)
+      : (profile.monthly_kwh !== undefined && Number.isFinite(Number(profile.monthly_kwh)) ? Number(profile.monthly_kwh) : undefined);
     const hasUdyam = Boolean(profile.udyam_number && profile.udyam_number.trim().length > 0);
+    const profileConfigured = Boolean(profile.configured && profile.name.trim() && profile.sector.trim());
+
+    if (!profileConfigured) {
+      return {
+        factoryName: '',
+        profileConfigured: false,
+        totalSchemesEvaluated: this.schemes.length,
+        eligibleSchemesCount: 0,
+        matchedSchemes: [],
+        lockedSchemes: [],
+        missingEligibilityHints: [
+          'Factory profile is not configured yet. Enter your factory name, sector, employee count, Udyam number, and utility telemetry to evaluate scheme eligibility.',
+        ],
+        verifiedDisclaimer: 'Verify details on the official site before applying. Information provided for guidance.',
+        aiMode: 'rule-based',
+      };
+    }
 
     const eligibleSchemes: MatchedScheme[] = [];
     const lockedSchemes: MatchedScheme[] = [];
@@ -108,55 +132,65 @@ export class SchemeMatcherService {
     for (const scheme of this.schemes) {
       const missing: string[] = [];
       let energyTriggerMatched = false;
-      let score = 70;
+      let rulesChecked = 0;
+      let rulesPassed = 0;
 
       // 1. Sector Check
+      rulesChecked += 1;
       const sectorPass = scheme.eligibility_rules.sectors.some(
         (s) => s.toLowerCase() === 'all' || 
                profile.sector.toLowerCase().includes(s.toLowerCase()) || 
                s.toLowerCase().includes(profile.sector.toLowerCase())
       );
       if (!sectorPass) {
-        missing.push(`Restricted to ${scheme.eligibility_rules.sectors.filter(s => s !== 'all').join(', ')}`);
+        missing.push(`Sector criteria lists: ${scheme.eligibility_rules.sectors.filter(s => s !== 'all').join(', ')}`);
       } else {
-        score += 10;
+        rulesPassed += 1;
       }
 
       // 2. Employee Count Check
+      rulesChecked += 1;
       const minEmp = scheme.eligibility_rules.min_employees ?? 0;
       const maxEmp = scheme.eligibility_rules.max_employees ?? 1000;
       if (profile.employee_count < minEmp || profile.employee_count > maxEmp) {
-        missing.push(`Requires ${minEmp} to ${maxEmp} employees (currently ${profile.employee_count})`);
+        missing.push(`Employee count criteria: ${minEmp}–${maxEmp} (profile lists ${profile.employee_count || 'not provided'})`);
+      } else {
+        rulesPassed += 1;
       }
 
-      // 3. Udyam Check
-      if (scheme.eligibility_rules.requires_udyam && !hasUdyam) {
-        missing.push('Requires verified Udyam Registration Certificate');
-        hintsSet.add('Add your official Udyam Registration Number in Factory Profile to unlock MSME concessional schemes.');
-      } else if (hasUdyam) {
-        score += 10;
+      // 3. Udyam Check (format presence only — never claims government verification)
+      if (scheme.eligibility_rules.requires_udyam) {
+        rulesChecked += 1;
+        if (!hasUdyam) {
+          missing.push('Requires Udyam Registration Number (verify official status on udyamregistration.gov.in)');
+          hintsSet.add('Add your Udyam Registration Number in Factory Profile (format checked locally; official status must be verified on the government portal).');
+        } else {
+          rulesPassed += 1;
+        }
       }
 
-      // 4. Energy Triggers Check
+      // 4. Energy Triggers Check (only evaluate when actual telemetry is provided)
       if (scheme.eligibility_rules.energy_triggers) {
         const triggers = scheme.eligibility_rules.energy_triggers;
-        if (triggers.max_power_factor !== undefined && activePf <= triggers.max_power_factor) {
+        if (triggers.max_power_factor !== undefined && activePf !== undefined && activePf <= triggers.max_power_factor) {
           energyTriggerMatched = true;
-          score += 10;
         }
-        if (triggers.min_kwh !== undefined && activeKwh >= triggers.min_kwh) {
+        if (triggers.min_kwh !== undefined && activeKwh !== undefined && activeKwh >= triggers.min_kwh) {
           energyTriggerMatched = true;
-          score += 5;
+        }
+        if ((triggers.max_power_factor !== undefined && activePf === undefined) || (triggers.min_kwh !== undefined && activeKwh === undefined)) {
+          hintsSet.add('Confirm an electricity bill with power factor and kWh to check energy-triggered scheme criteria.');
         }
       }
 
       const isEligible = missing.length === 0;
+      const ruleMatchRatio = rulesChecked > 0 ? Math.round((rulesPassed / rulesChecked) * 100) : 0;
       const defaultFitReason = this.generateDeterministicFitReason(scheme, profile, activePf, activeKwh);
 
       const matchedScheme: MatchedScheme = {
         ...scheme,
         isEligible,
-        matchScore: Math.min(99, score),
+        matchScore: ruleMatchRatio,
         whyItFits: defaultFitReason,
         missingRequirements: missing,
         energyTriggerMatched,
@@ -172,87 +206,97 @@ export class SchemeMatcherService {
     // Sort eligible by match score descending
     eligibleSchemes.sort((a, b) => b.matchScore - a.matchScore);
 
-    // Try Gemini ranking & personalized 1-2 sentence justification for top eligible schemes
+    let aiMode: 'gemini' | 'rule-based' = 'rule-based';
+    let aiFallbackReason: string | undefined;
+
+    // Try Gemini personalized 1-2 sentence rationale (never overwrite deterministic rule-match ratio!)
     try {
       const topIds = eligibleSchemes.slice(0, 4).map(s => s.id);
       if (topIds.length > 0) {
         const aiJustifications = await this.rankWithGemini(profile, eligibleSchemes.slice(0, 4), activePf, activeKwh);
+        if (Object.keys(aiJustifications).length > 0) {
+          aiMode = 'gemini';
+        }
         for (const item of eligibleSchemes) {
-          if (aiJustifications[item.id]) {
-            item.whyItFits = aiJustifications[item.id].fit_reason || item.whyItFits;
-            if (aiJustifications[item.id].score) {
-              item.matchScore = Math.min(99, Math.max(75, aiJustifications[item.id].score));
-            }
+          if (aiJustifications[item.id]?.fit_reason) {
+            item.whyItFits = aiJustifications[item.id].fit_reason;
           }
         }
       }
     } catch (e: any) {
-      console.warn('[SchemeMatcherService] Gemini ranking fallback used:', e.message);
+      aiMode = 'rule-based';
+      aiFallbackReason = e.message || 'Gemini ranking unavailable';
+      console.warn('[SchemeMatcherService] Gemini ranking unavailable, using rule-based matching:', e.message);
     }
 
     return {
       factoryName: profile.name,
+      profileConfigured: true,
       totalSchemesEvaluated: this.schemes.length,
       eligibleSchemesCount: eligibleSchemes.length,
       matchedSchemes: eligibleSchemes,
       lockedSchemes,
       missingEligibilityHints: Array.from(hintsSet),
-      verifiedDisclaimer: 'Verify details on the official site before applying. Information provided for guidance.',
+      verifiedDisclaimer:
+        'Indicative rule-based screening only — NOT an official eligibility determination or guarantee. Confirm current criteria, subsidies, and rates directly on the official portal.',
+      aiMode,
+      aiFallbackReason,
     };
   }
 
   private generateDeterministicFitReason(
     scheme: Scheme,
     profile: FactoryProfile,
-    pf: number,
-    kwh: number
+    pf?: number,
+    kwh?: number
   ): string {
+    const pfText = pf !== undefined ? `power factor of ${pf.toFixed(2)}` : 'measured power factor (not provided)';
+    const kwhText = kwh !== undefined ? `${kwh.toLocaleString()} kWh/month` : 'monthly consumption (not provided)';
     switch (scheme.id) {
       case 'scheme-sidbi-4e':
-        return `Your current power factor of ${pf.toFixed(2)} and monthly draw of ${kwh.toLocaleString()} kWh qualify your factory for SIDBI 4E low-interest capital refinancing to install APFC capacitor banks and replace high-drag machinery.`;
+        return `Matched on rule-based criteria (${pfText}, ${kwhText}) for SIDBI 4E energy efficiency refinancing.`;
       case 'scheme-msme-zed':
-        return `As an MSME operating in ${profile.sector}${profile.exports_to_eu ? ' exporting to the European Union' : ''}, ZED certification provides recognized sustainability credentials and priority processing for green banking facilities.`;
+        return `Matched for MSME sector ${profile.sector}${profile.exports_to_eu ? ' (EU exporter)' : ''} for ZED sustainability certification.`;
       case 'scheme-bee-pat':
-        return `Your connected production load and high monthly energy throughput (${kwh.toLocaleString()} kWh) make your facility eligible for verified Energy Saving Certificates (ESCerts) under BEE industrial benchmarks.`;
+        return `Matched for industrial energy benchmarking (${kwhText}) under BEE PAT guidelines.`;
       case 'scheme-cgtmse':
-        return `Provides collateral-free working capital and machinery term loans backed by Ministry of MSME guarantee, supporting your ${profile.employee_count}-worker shop floor expansion.`;
+        return `Matched for collateral-free credit coverage for a ${profile.employee_count}-employee unit.`;
       case 'scheme-tequp':
-        return `Supports technology and quality upgradation in ${profile.sector} with capital grant subsidies towards implementing energy-efficient motors and international ISO certifications.`;
+        return `Matched for technology and quality upgradation in ${profile.sector}.`;
       case 'scheme-cluster-energy-audit':
-        return `Your ${profile.state} industrial facility qualifies for 100% subsidized walk-through and investment-grade energy audits to isolate shop-floor motor friction and idle losses.`;
+        return `Matched for ${profile.state || 'registered'} industrial facility energy audit eligibility.`;
       default:
-        return `Aligned with your ${profile.sector} operations and energy consumption profile. Check the official portal to apply.`;
+        return `Aligned with your ${profile.sector} profile criteria. Check the official portal to verify eligibility.`;
     }
   }
 
   private async rankWithGemini(
     profile: FactoryProfile,
     schemes: Scheme[],
-    pf: number,
-    kwh: number
+    pf?: number,
+    kwh?: number
   ): Promise<Record<string, { fit_reason: string; score: number }>> {
     const prompt = `You are an expert MSME industrial finance advisor for Indian manufacturers.
 Factory Profile:
 - Name: ${profile.name}
 - Sector: ${profile.sector}
-- State: ${profile.state}
+- State: ${profile.state || 'Not provided'}
 - Employees: ${profile.employee_count}
-- Turnover: ${profile.annual_turnover_band}
+- Turnover: ${profile.annual_turnover_band || 'Not provided'}
 - Exports to EU: ${profile.exports_to_eu ? 'Yes' : 'No'}
-- Power Factor: ${pf.toFixed(2)} (Lagging)
-- Monthly Consumption: ${kwh.toLocaleString()} kWh
+- Power Factor: ${pf !== undefined ? pf.toFixed(2) + ' (Lagging)' : 'Not provided'}
+- Monthly Consumption: ${kwh !== undefined ? kwh.toLocaleString() + ' kWh' : 'Not provided'}
 
 Candidate Eligible Government & Green Schemes:
 ${JSON.stringify(schemes.map(s => ({ id: s.id, name: s.name, agency: s.agency, category: s.category })), null, 2)}
 
-For each scheme, provide a 1-2 sentence concise explanation of "why this fits you" addressing specific factory details (e.g. low power factor, exports to EU, sector tooling).
+For each scheme, provide a 1-2 sentence concise indicative rationale explaining why this factory may consider reviewing the scheme based ONLY on the facts provided above. Do NOT guarantee approval, interest concessions, or subsidies.
 Output strict JSON with this exact schema:
 {
   "rankings": [
     {
       "id": "scheme-id",
-      "fit_reason": "1-2 sentence tailored justification",
-      "score": 92
+      "fit_reason": "1-2 sentence indicative rationale"
     }
   ]
 }`;
@@ -263,7 +307,6 @@ Output strict JSON with this exact schema:
         responseMimeType: 'application/json',
         temperature: 0.2,
         maxOutputTokens: 1000,
-        thinkingConfig: { thinkingBudget: 0 },
       },
     };
 
