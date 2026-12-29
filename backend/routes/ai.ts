@@ -412,7 +412,7 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 ]);
 
 /**
- * POST /api/ai/photo-troubleshoot (SENIOR & OPERATOR — Gemini vision + Phase 3.2 hybrid RAG on verified SOPs)
+ * POST /api/ai/photo-troubleshoot (SENIOR & OPERATOR — Gemini vision + hybrid RAG on verified SOPs)
  */
 router.post('/photo-troubleshoot', upload.single('photo'), async (req: Request, res: Response) => {
   try {
@@ -508,7 +508,7 @@ router.post('/photo-troubleshoot', upload.single('photo'), async (req: Request, 
       });
     }
 
-    // 2. Factory-scoped Phase 3.2 hybrid RAG retrieval (pgvector + PostgreSQL FTS)
+    // 2. Factory-scoped hybrid RAG retrieval (pgvector + PostgreSQL FTS)
     const effectiveThreshold = 0.65;
     const searchQuery = `${analysis.likely_issue_candidates.slice(0, 2).map((c) => c.issue).join(' ')} ${analysis.machine_type_guess} ${userText}`.trim();
     const searchRes = await searchFactoryVerifiedProcedures(

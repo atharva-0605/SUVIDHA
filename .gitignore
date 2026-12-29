@@ -30,13 +30,12 @@ playwright-report/
 uploads/
 backend/uploads/
 
-# Temporary Archify outputs (keep architecture.html & .archify candidate config)
+# Local Archify workspace & temporary outputs (keep docs/architecture.html)
+.archify/
 architecture.delivery.json
 *.finalize.json
 *.finalize-summary.json
 *.browser-check.json
-.archify/*/review-*/
-.archify/*/visual-check/
 
 # Editor & OS files
 .vscode/

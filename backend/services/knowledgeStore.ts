@@ -776,7 +776,7 @@ function checkExactIdMatch(machineIds: string[], haystack: string): boolean {
 }
 
 /**
- * Factory-scoped Hybrid RAG retrieval (Phase 3.2):
+ * Factory-scoped hybrid RAG retrieval:
  * - Combines pgvector cosine similarity + PostgreSQL full-text/keyword retrieval (`simple` config)
  *   using Reciprocal Rank Fusion (RRF) + exact machine identifier boosting.
  * - Both SQL queries enforce `WHERE factory_id = $1 AND status = 'verified'` strictly.

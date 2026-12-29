@@ -215,7 +215,7 @@ export async function checkBackendHealth() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 2.1 / 2.2 Auth, Onboarding, Invitations & Membership APIs
+// Auth, Onboarding, Invitations & Membership APIs
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface RegisterFactoryPayload {
@@ -375,7 +375,7 @@ export async function getCbamStatus(): Promise<any> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Active Module Endpoints (Phase 2.3: PostgreSQL + pgvector, factory-scoped)
+// Module Endpoints (PostgreSQL + pgvector, factory-scoped)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getGuides(status?: 'draft' | 'verified' | 'rejected'): Promise<{ guides: StructuredGuide[]; total: number }> {
@@ -694,7 +694,7 @@ export async function submitTrainingQuiz(payload: {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 2.3: Machine Listings, Knowledge Requests, Sustainability & Events
+// Machine Listings, Knowledge Requests, Sustainability & Events
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getMachineListings(): Promise<{ success: boolean; total: number; listings: any[] }> {
@@ -933,7 +933,7 @@ export async function getFactoryEvents(limit = 50): Promise<{ total: number; eve
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 3.3: Factory-Scoped Sound Anomaly Detection APIs
+// Factory-Scoped Sound Anomaly Detection APIs
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getSoundBaselines(machineId?: string): Promise<{

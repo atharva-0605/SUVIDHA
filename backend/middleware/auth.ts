@@ -113,15 +113,3 @@ export function requireCsrfProtection(req: Request, res: Response, next: NextFun
   }
   return next();
 }
-
-/**
- * Gates legacy in-memory endpoints until Phase 2.3 completes factory-scoped DB isolation.
- */
-export function requirePhase23Isolation(moduleName: string) {
-  return (_req: Request, res: Response) => {
-    return res.status(503).json({
-      error: `${moduleName} endpoint is temporarily unavailable until Phase 2.3 factory-scoped database persistence is completed.`,
-      phaseRequired: '2.3',
-    });
-  };
-}

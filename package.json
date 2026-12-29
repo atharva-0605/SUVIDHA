@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "SUVIDHA — AI-Driven Sustainability & Resilience Platform for MSMEs",
+  "description": "SUVIDHA — Shared Industrial Intelligence Platform for MSMEs",
   "scripts": {
     "dev:backend": "tsx watch backend/server.ts",
     "dev:frontend": "npm --prefix frontend run dev",

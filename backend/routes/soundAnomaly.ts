@@ -4,7 +4,7 @@
  * - Supports recording/listing real machine acoustic baselines (`status = 'Baseline'`).
  * - Compares inspection recordings strictly against a real provided or persisted baseline
  *   (zero fabricated baselines, zero fabricated fault diagnoses).
- * - Uses Phase 3.2 hybrid RAG (`embedTextStrict`) to link relevant verified SOPs.
+ * - Uses hybrid RAG (`embedTextStrict`) to link relevant verified SOPs.
  * - Clearly distinguishes acoustic anomaly indicators from confirmed mechanical faults.
  */
 
@@ -287,7 +287,7 @@ Output strict JSON: {"possible_causes":["..."],"suggested_checks":["..."]}`;
       suggestedChecks = ['Continue scheduled preventive inspection.'];
     }
 
-    // Ground related procedures strictly via Phase 3.2 hybrid RAG on verified SOPs for this factory
+    // Ground related procedures strictly via hybrid RAG on verified SOPs for this factory
     const searchQuery = `${cleanMachineId !== 'unassigned' ? cleanMachineId + ' ' : ''}${machine_type.trim()} ${possibleCauses.slice(0, 2).join(' ')} inspection maintenance`;
     const searchRes = await searchFactoryVerifiedProcedures(
       req.auth!.factoryId,

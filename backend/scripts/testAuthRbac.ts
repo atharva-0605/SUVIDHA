@@ -1,5 +1,5 @@
 /**
- * SUVIDHA — Phase 2.1 Auth, RBAC & Cross-Factory Isolation Verification Script
+ * SUVIDHA — Auth, RBAC & Cross-Factory Isolation Verification Script
  *
  * Requires a live PostgreSQL database (DATABASE_URL) with migrations applied
  * and JWT_ACCESS_SECRET configured. Cleans up ALL test records in `finally`.
@@ -312,7 +312,7 @@ async function main() {
 
     // Suppress unused cookiesA lint note
     void cookiesA;
-    console.log('\nALL PHASE 2.1 AUTH & RBAC CHECKS PASSED.');
+    console.log('\nALL AUTH & RBAC CHECKS PASSED.');
   } finally {
     if (proc) proc.kill();
     await cleanup().catch((e) => console.error('Cleanup error:', e));

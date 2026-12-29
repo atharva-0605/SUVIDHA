@@ -1,7 +1,7 @@
 /**
  * SUVIDHA — Capacity Marketplace, Listings, Bookings, Jobs & Trust Layer (PostgreSQL)
  *
- * Security & Isolation Rules (Phase 2.3):
+ * Security & Isolation Rules:
  * - All routes require authentication and enforce req.auth.factoryId scoping.
  * - Machine listings are visible across factories ONLY when isPublished === true.
  * - Job records, bookings, simulated escrow payments, and financial aggregates

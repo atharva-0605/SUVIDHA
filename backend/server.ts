@@ -1,5 +1,5 @@
 /**
- * SUVIDHA — Backend Express Server (Phase 2.3 — PostgreSQL + pgvector Persistent Modules)
+ * SUVIDHA — Backend Express Server (PostgreSQL + pgvector)
  * Port: 3001
  *
  * Security & Authorization Policy:
@@ -90,8 +90,8 @@ app.get('/api/health', async (_req: Request, res: Response) => {
   const isHealthy = db.connected;
   return res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? 'healthy' : 'degraded',
-    platform: 'SUVIDHA — SME Industrial Intelligence Platform',
-    version: '2.0.0-phase4.2',
+    platform: 'SUVIDHA — Shared Industrial Intelligence Platform for MSMEs',
+    version: '1.0.0',
     timestamp: new Date().toISOString(),
     database: db,
     geminiKeyConfigured: !!process.env.GEMINI_API_KEY,
